@@ -5,6 +5,16 @@ const MIN_DISTINCT_SECRET_CHARS = 10;
 
 type EnvInput = Record<string, unknown>;
 
+export const REELS_ENV_KEYS = [
+  'IG_BUSINESS_ID',
+  'META_PAGE_ACCESS_TOKEN',
+  'GOOGLE_SERVICE_ACCOUNT_EMAIL',
+  'GOOGLE_PRIVATE_KEY',
+  'GOOGLE_DRIVE_FOLDER_ID',
+  'PUBLIC_BASE_URL',
+  'CRON_SECRET',
+] as const;
+
 function text(env: EnvInput, key: string): string {
   const value = env[key];
   return typeof value === 'string' ? value.trim() : '';
@@ -27,6 +37,38 @@ function secretProblem(secret: string, isProduction: boolean): string | null {
     return 'JWT_SECRET looks like a placeholder; generate a random value';
   }
   return null;
+}
+
+/** Reels publishing is optional as a whole: either none of its variables are set, or all are set and valid. */
+function reelsProblems(env: EnvInput, isProduction: boolean): string[] {
+  const missing = REELS_ENV_KEYS.filter((key) => !text(env, key));
+  if (missing.length === REELS_ENV_KEYS.length) {
+    return [];
+  }
+  if (missing.length > 0) {
+    return missing.map((key) => `${key} is required for Reels publishing`);
+  }
+  const errors: string[] = [];
+  if (!/^\d+$/.test(text(env, 'IG_BUSINESS_ID'))) {
+    errors.push('IG_BUSINESS_ID must be numeric');
+  }
+  if (!text(env, 'GOOGLE_SERVICE_ACCOUNT_EMAIL').includes('@')) {
+    errors.push('GOOGLE_SERVICE_ACCOUNT_EMAIL must be an email address');
+  }
+  if (!text(env, 'GOOGLE_PRIVATE_KEY').includes('PRIVATE KEY')) {
+    errors.push('GOOGLE_PRIVATE_KEY must be the PEM private key from the service account JSON');
+  }
+  if (!/^[A-Za-z0-9_-]+$/.test(text(env, 'GOOGLE_DRIVE_FOLDER_ID'))) {
+    errors.push('GOOGLE_DRIVE_FOLDER_ID must be the folder id only, not a URL');
+  }
+  const allowedBaseUrl = isProduction ? /^https:\/\/\S+$/ : /^https?:\/\/\S+$/;
+  if (!allowedBaseUrl.test(text(env, 'PUBLIC_BASE_URL'))) {
+    errors.push('PUBLIC_BASE_URL must be a public https URL');
+  }
+  if (text(env, 'CRON_SECRET').length < MIN_SECRET_LENGTH_OTHER) {
+    errors.push(`CRON_SECRET must be at least ${MIN_SECRET_LENGTH_OTHER} characters`);
+  }
+  return errors;
 }
 
 /**
@@ -93,6 +135,8 @@ export function validateEnv(env: EnvInput): EnvInput {
       }
     }
   }
+
+  errors.push(...reelsProblems(env, isProduction));
 
   if (errors.length > 0) {
     throw new Error(`Invalid environment configuration:\n - ${errors.join('\n - ')}`);

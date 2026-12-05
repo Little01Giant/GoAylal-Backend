@@ -12,6 +12,7 @@ import { AiPlannerModule } from './modules/ai-planner/ai-planner.module.js';
 import { AdminModule } from './modules/admin/admin.module.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+import { ReelsModule } from './modules/reels/reels.module.js';
 import { resolveMongoUri } from './config/database.helper.js';
 
 @Module({
@@ -42,6 +43,7 @@ import { resolveMongoUri } from './config/database.helper.js';
     PaymentsModule,
     AiPlannerModule,
     AdminModule,
+    ReelsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
