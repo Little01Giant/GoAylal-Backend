@@ -1,4 +1,4 @@
-import { isTruthy } from './env.validation.js';
+import { isTruthy, REELS_ENV_KEYS } from './env.validation.js';
 
 const DEFAULT_MONGO_URI = 'mongodb://127.0.0.1:27017/goaylal';
 const DEFAULT_UNLOCK_FEE_MNT = 20000;
@@ -74,6 +74,18 @@ export default () => {
     google: {
       clientId: process.env.GOOGLE_CLIENT_ID ?? '',
       clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? '',
+    },
+    reels: {
+      // validateEnv guarantees these are all set or all empty.
+      enabled: REELS_ENV_KEYS.every((key) => (process.env[key] ?? '').trim().length > 0),
+      igBusinessId: (process.env.IG_BUSINESS_ID ?? '').trim(),
+      pageAccessToken: (process.env.META_PAGE_ACCESS_TOKEN ?? '').trim(),
+      serviceAccountEmail: (process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL ?? '').trim(),
+      // Dashboards often store the PEM on one line with literal "\n" sequences.
+      privateKey: (process.env.GOOGLE_PRIVATE_KEY ?? '').replace(/\\n/g, '\n'),
+      driveFolderId: (process.env.GOOGLE_DRIVE_FOLDER_ID ?? '').trim(),
+      publicBaseUrl: (process.env.PUBLIC_BASE_URL ?? '').trim().replace(/\/+$/, ''),
+      cronSecret: (process.env.CRON_SECRET ?? '').trim(),
     },
     smtp: {
       host: process.env.SMTP_HOST ?? '',

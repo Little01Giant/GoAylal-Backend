@@ -39,3 +39,6 @@ Thumbs.db
 *.njsproj
 *.sln
 *.sw?
+
+# Local output of `npm run reels:import`
+reels-import-preview.json

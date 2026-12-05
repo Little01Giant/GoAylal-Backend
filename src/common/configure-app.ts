@@ -5,6 +5,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { NextFunction, Request, Response } from 'express';
 import { AllExceptionsFilter } from './filters/http-exception.filter.js';
 import { TransformInterceptor } from './interceptors/transform.interceptor.js';
+import { UNVERSIONED_REEL_ROUTES } from '../modules/reels/reels.constants.js';
 
 const BODY_LIMIT = '256kb';
 
@@ -27,7 +28,7 @@ export function configureApp(app: INestApplication): void {
   const express = app as NestExpressApplication;
   const isProduction = config.get<boolean>('isProduction') ?? false;
 
-  express.setGlobalPrefix('api/v1');
+  express.setGlobalPrefix('api/v1', { exclude: UNVERSIONED_REEL_ROUTES });
   express.set('trust proxy', config.get<number>('trustProxy') ?? 0);
   express.useBodyParser('json', { limit: BODY_LIMIT });
   express.use(securityHeaders(isProduction));
