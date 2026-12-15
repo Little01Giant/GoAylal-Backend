@@ -3,7 +3,7 @@ import path from 'path';
 import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
 import dotenv from 'dotenv';
 
-dotenv.config({ path: 'D:/travel-backend/.env' });
+dotenv.config({ path: 'D:/Projects/GoAylal/travel-backend/.env' });
 
 const {
   CLOUDFLARE_ACCOUNT_ID,
@@ -13,13 +13,13 @@ const {
   CLOUDFLARE_R2_PUBLIC_URL // e.g. https://pub-xxxxxx.r2.dev or https://cdn.goaylal.mn
 } = process.env;
 
-const baseDir = 'D:/Travel project/public/images/attractions';
+const baseDir = 'D:/Projects/GoAylal/Travel project/public/images/attractions';
 
 async function main() {
   if (!CLOUDFLARE_ACCOUNT_ID || !CLOUDFLARE_R2_ACCESS_KEY_ID || !CLOUDFLARE_R2_SECRET_ACCESS_KEY || !CLOUDFLARE_R2_BUCKET_NAME) {
     console.error(`
 [Cloudflare R2 Configuration Required]
-Please add the following variables to D:/travel-backend/.env:
+Please add the following variables to D:/Projects/GoAylal/travel-backend/.env:
 
 CLOUDFLARE_ACCOUNT_ID=your_cloudflare_account_id
 CLOUDFLARE_R2_ACCESS_KEY_ID=your_r2_access_key_id
