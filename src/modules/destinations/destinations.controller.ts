@@ -1,8 +1,14 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Controller, Get, Header, Param, Query } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiQuery } from '@nestjs/swagger';
 import { DestinationsService, type SuggestedTripItem } from './destinations.service.js';
 import type { Destination } from './schemas/destination.schema.js';
 import type { SeedDestinationCity } from './destination-city.types.js';
+
+/**
+ * City data changes only when an admin edits it, so browsers keep it for a minute and a CDN for five.
+ * A price edit therefore reaches every visitor within five minutes.
+ */
+const CITY_DATA_CACHE = 'public, max-age=60, s-maxage=300, stale-while-revalidate=300';
 
 @ApiTags('Destinations')
 @Controller('destinations')
@@ -10,6 +16,7 @@ export class DestinationsController {
   constructor(private readonly destinationsService: DestinationsService) {}
 
   @Get()
+  @Header('Cache-Control', CITY_DATA_CACHE)
   @ApiOperation({ summary: 'Бүх аяллын чиглэлүүдийн жагсаалт авах' })
   @ApiQuery({ name: 'countryKey', required: false, description: 'Улсын түлхүүр үг (жишээ: china)' })
   @ApiQuery({ name: 'popular', required: false, description: 'Онцлох чиглэлээр шүүх' })
@@ -23,6 +30,7 @@ export class DestinationsController {
   }
 
   @Get('suggested-trips')
+  @Header('Cache-Control', CITY_DATA_CACHE)
   @ApiOperation({ summary: 'Бэлэн аяллын хөтөлбөрүүдийн жагсаалт авах' })
   @ApiResponse({ status: 200, description: 'Бэлэн аяллуудын жагсаалт амжилттай буцлаа.' })
   async getSuggestedTrips(): Promise<SuggestedTripItem[]> {
@@ -30,6 +38,7 @@ export class DestinationsController {
   }
 
   @Get(':key')
+  @Header('Cache-Control', CITY_DATA_CACHE)
   @ApiOperation({ summary: 'Нэг хотын бүрэн өгөгдөл (үзвэр, буудал, тээвэр) авах' })
   @ApiParam({ name: 'key', description: 'Хотын түлхүүр код (жишээ: beijing)' })
   @ApiResponse({ status: 200, description: 'Хотын дэлгэрэнгүй өгөгдөл амжилттай буцлаа.' })
