@@ -94,6 +94,36 @@ export class AdminService implements OnModuleInit {
     return this.configService.get<string[]>('admin.emails') ?? [];
   }
 
+  /**
+   * Test payments and the owner's own accounts stay in the database but are not counted in the dashboard:
+   * records marked as a test (`TRX-TEST…` number / `planSnapshot.testRecord`), the admin accounts (ADMIN_EMAILS) and the
+   * STATS_EXCLUDED_EMAILS accounts.
+   */
+  private get testEmails(): string[] {
+    return [...(this.configService.get<string[]>('admin.statsExcludedEmails') ?? []), ...this.adminEmails].map((e) =>
+      e.toLowerCase(),
+    );
+  }
+
+  /** A payment made while testing: marked as a test record, or made from a test/admin account. */
+  private isTestPayment(payment: { transactionNumber?: string; customerEmail?: string; planSnapshot?: unknown }): boolean {
+    if (payment.transactionNumber?.startsWith('TRX-TEST')) return true;
+    if ((payment.planSnapshot as { testRecord?: unknown } | undefined)?.testRecord === true) return true;
+    return this.testEmails.includes((payment.customerEmail ?? '').toLowerCase());
+  }
+
+  private get statsFilter(): Record<string, unknown> {
+    const emails = this.testEmails;
+    const conditions: Record<string, unknown>[] = [
+      { transactionNumber: { $not: /^TRX-TEST/ } },
+      { 'planSnapshot.testRecord': { $ne: true } },
+    ];
+    if (emails.length > 0) {
+      conditions.push({ customerEmail: { $nin: emails.map((e) => new RegExp(`^${escapeRegex(e)}$`, 'i')) } });
+    }
+    return { $and: conditions };
+  }
+
   async onModuleInit(): Promise<void> {
     await this.ensureAdminAccounts();
   }
@@ -123,11 +153,12 @@ export class AdminService implements OnModuleInit {
       this.userModel.countDocuments().exec(),
       this.paymentModel
         .aggregate<{ _id: PaymentStatus; count: number; revenue: number }>([
+          { $match: this.statsFilter },
           { $group: { _id: '$status', count: { $sum: 1 }, revenue: { $sum: '$amount' } } },
         ])
         .exec(),
       this.tripModel.countDocuments({ isActive: true }).exec(),
-      this.paymentModel.find().sort({ createdAt: -1 }).limit(5).exec(),
+      this.paymentModel.find(this.statsFilter).sort({ createdAt: -1 }).limit(5).exec(),
       this.userModel.find().sort({ createdAt: -1 }).limit(5).exec(),
     ]);
 
@@ -145,12 +176,15 @@ export class AdminService implements OnModuleInit {
     };
   }
 
-  async getTransactions(query: AdminTransactionsQueryDto): Promise<Page<PaymentTransactionDocument>> {
+  async getTransactions(query: AdminTransactionsQueryDto): Promise<Page<Record<string, unknown>>> {
     const { page, limit } = query;
     const filter: Record<string, unknown> = {};
 
     if (query.status && query.status !== 'all') {
       filter.status = query.status;
+    }
+    if (query.hideTest === 'true') {
+      filter.$and = (this.statsFilter as { $and: unknown[] }).$and;
     }
     const term = query.search?.trim();
     if (term) {
@@ -172,7 +206,9 @@ export class AdminService implements OnModuleInit {
         .exec(),
       this.paymentModel.countDocuments(filter).exec(),
     ]);
-    return { items, total, page, totalPages: Math.ceil(total / limit) || 1 };
+    // Every payment is marked, old ones included, so test payments are told apart from real ones.
+    const marked = items.map((doc) => ({ ...doc.toJSON(), isTest: this.isTestPayment(doc) }));
+    return { items: marked, total, page, totalPages: Math.ceil(total / limit) || 1 };
   }
 
   async getTransactionDetails(id: string): Promise<PaymentTransactionDocument> {

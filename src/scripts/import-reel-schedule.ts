@@ -5,6 +5,7 @@
  *   npm run reels:import -- <schedule.csv> <descriptions.csv> --apply    schedules the matched videos
  *   ... --limit=1                                                        only the next N posts
  *   ... --from=2026-12-06                                                nothing before that day
+ *   ... --to=2026-12-26                                                  nothing after that day (inclusive)
  *
  * REELS_API_URL (e.g. https://api.goaylal.mn) and REELS_ADMIN_TOKEN come from the environment or .env.
  * Without them the dry run still checks the CSV files, but cannot match them against Drive.
@@ -94,15 +95,20 @@ async function main(): Promise<void> {
   if (from && !/^\d{4}-\d{2}-\d{2}$/.test(from)) {
     throw new Error('--from must look like 2026-12-06');
   }
-  const upcoming = plan.reels.filter((reel) => reel.scheduledAt >= from);
+  const to = args.find((arg) => arg.startsWith('--to='))?.slice('--to='.length) ?? '';
+  if (to && !/^\d{4}-\d{2}-\d{2}$/.test(to)) {
+    throw new Error('--to must look like 2026-12-26');
+  }
+  const upcoming = plan.reels.filter((reel) => reel.scheduledAt >= from && (!to || reel.scheduledAt.slice(0, 10) <= to));
   const reels = upcoming.slice(0, limit);
   await writeFile(PREVIEW_FILE, JSON.stringify(reels, null, 2), 'utf8');
-  log(`Товлох: ${reels.length}, цаг нь өнгөрсөн тул алгассан: ${plan.past}, эхлэх өдрөөс өмнөх: ${plan.reels.length - upcoming.length}, асуудалтай: ${plan.problems.length}`);
+  log(`Товлох: ${reels.length}, цаг нь өнгөрсөн тул алгассан: ${plan.past}, хугацааны гадуурх: ${plan.reels.length - upcoming.length}, асуудалтай: ${plan.problems.length}`);
   for (const problem of plan.problems.slice(0, 10)) {
     log(`  - ${problem}`);
   }
   if (reels[0]) {
     log(`Эхнийх: ${reels[0].scheduledAt} ${reels[0].fileName}`);
+    log(`Сүүлийнх: ${reels.at(-1)?.scheduledAt} ${reels.at(-1)?.fileName}`);
   }
   log(`Бүх caption: ${PREVIEW_FILE}`);
 

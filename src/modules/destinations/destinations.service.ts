@@ -25,6 +25,7 @@ function withoutPriceSource<T extends PriceSource>({ sourceUrl: _url, priceCheck
 function publicCity(city: SeedDestinationCity): SeedDestinationCity {
   return {
     ...city,
+    ...(city.clubs === undefined ? {} : { clubs: city.clubs.map(({ sourceUrl: _url, ...club }) => club) }),
     attractions: city.attractions.map(withoutPriceSource),
     hotels: city.hotels.map(withoutPriceSource),
     transports: city.transports.map(withoutPriceSource),
@@ -90,6 +91,9 @@ export class DestinationsService {
         flag: destination.flag,
         tag: destination.tag,
         description: destination.description,
+        ...(destination.dailyFoodCost === undefined ? {} : { dailyFoodCost: destination.dailyFoodCost }),
+        ...(destination.dailyFoodCostPlentiful === undefined ? {} : { dailyFoodCostPlentiful: destination.dailyFoodCostPlentiful }),
+        ...(destination.clubs === undefined ? {} : { clubs: destination.clubs }),
         attractions: (attractions as LeanAttraction[]).map((a) => ({ ...a, id: a._id.toString() })),
         hotels: (hotels as LeanHotel[]).map((h) => ({ ...h, id: h._id.toString() })),
         transports: (transports as LeanTransport[]).map((t) => ({ ...t, id: t._id.toString() })),
@@ -139,6 +143,9 @@ export class DestinationsService {
             flag: city.flag,
             tag: city.tag,
             description: city.description ?? `${city.name} аяллын бүрэн төлөвлөгөө`,
+            ...(city.dailyFoodCost === undefined ? {} : { dailyFoodCost: city.dailyFoodCost }),
+            ...(city.dailyFoodCostPlentiful === undefined ? {} : { dailyFoodCostPlentiful: city.dailyFoodCostPlentiful }),
+            ...(city.clubs === undefined ? {} : { clubs: city.clubs }),
             imageUrl: firstAttraction?.imageUrl,
             ...(options.popular === undefined ? {} : { popular: options.popular }),
           },

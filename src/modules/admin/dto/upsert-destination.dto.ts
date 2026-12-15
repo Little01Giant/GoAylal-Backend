@@ -265,6 +265,15 @@ export class UpsertTransportDto {
  * Body of `PUT /admin/destinations/:key`: one whole city. The city key comes from the URL.
  * Rows are matched by their `id`; rows not listed are left as they are.
  */
+export class UpsertClubDto {
+  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(120) name: string;
+  @ApiProperty({ example: 'Хип-хоп клуб' }) @IsString() @IsNotEmpty() @MaxLength(80) kind: string;
+  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(120) area: string;
+  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(600) description: string;
+  @ApiProperty({ required: false }) @IsOptional() @IsString() @Matches(HTTP_URL, { message: `imageUrl ${URL_MESSAGE}` }) @MaxLength(800) imageUrl?: string;
+  @ApiProperty({ required: false }) @IsOptional() @IsString() @Matches(HTTP_URL, { message: `sourceUrl ${URL_MESSAGE}` }) @MaxLength(800) sourceUrl?: string;
+}
+
 export class UpsertDestinationDto {
   @ApiProperty({ example: 'Шанхай' })
   @IsString()
@@ -301,6 +310,28 @@ export class UpsertDestinationDto {
   @IsString()
   @MaxLength(1000)
   description?: string;
+
+  @ApiProperty({ required: false, example: 120000, description: 'Дундаж түвшний хоол унд, ойр зуурын зүйл, ундааны 1 хүний өдрийн зардал (MNT)' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(5_000_000)
+  dailyFoodCost?: number;
+
+  @ApiProperty({ required: false, example: 200000, description: 'Элбэг их түвшний 1 хүний өдрийн хоол унд, ойр зуурын зардал (MNT)' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(5_000_000)
+  dailyFoodCostPlentiful?: number;
+
+  @ApiProperty({ type: [UpsertClubDto], required: false, description: 'Хотын шилдэг клубууд (мэдээллийн зорилготой)' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @ValidateNested({ each: true })
+  @Type(() => UpsertClubDto)
+  clubs?: UpsertClubDto[];
 
   @ApiProperty({ required: false, description: 'Онцлох чиглэл эсэх. Өгөхгүй бол шинэ хотыг онцлох болгоно.' })
   @IsOptional()

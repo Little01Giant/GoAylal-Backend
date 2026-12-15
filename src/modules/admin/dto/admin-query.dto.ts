@@ -17,4 +17,9 @@ export class AdminTransactionsQueryDto extends AdminUsersQueryDto {
   @IsOptional()
   @IsIn(TRANSACTION_STATUS_FILTERS)
   status?: (typeof TRANSACTION_STATUS_FILTERS)[number];
+
+  @ApiPropertyOptional({ enum: ['true', 'false'], description: 'Test хаягийн гүйлгээг хасах' })
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  hideTest?: 'true' | 'false';
 }

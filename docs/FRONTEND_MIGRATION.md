@@ -10,7 +10,7 @@ The backend keeps the **Transitional** measures from `API_CONTRACT.md` until the
 | Guest taps "Proceed to payment" in `PlannerSummary` | `POST /itineraries` returns **401**. The call is wrapped in `try/catch` and `finally` opens the payment modal anyway, so the user still sees the QR, but `createdItineraryId` is unset and the invoice is created without an itinerary. | Saving requires login. |
 | Guest pays | Still works **only while `GUEST_CHECKOUT_ENABLED=true`** (default). The payment is a guest payment: it is linked to an account only after the payer signs in with the same verified email. | `PaymentModal` has no login gate. |
 | Displayed price | The QR/amount line shows `invoice.amount`, i.e. the server fee, because it reads `invoice.amount \|\| unlockFee`. Wherever the literal `unlockFee` is shown (fallback) it still says 100. | `unlockFee={100}`. |
-| Cached invoice reuse | `PaymentModal` only reuses a cached invoice when `invoice.amount === unlockFee`; with a 20,000 fee and a prop of 100 it never matches, so each remount asks for an invoice again (the backend returns the same pending one). Harmless, wasteful. | Same prop. |
+| Cached invoice reuse | `PaymentModal` only reuses a cached invoice when `invoice.amount === unlockFee`; with a 18,000 fee and a prop of 100 it never matches, so each remount asks for an invoice again (the backend returns the same pending one). Harmless, wasteful. | Same prop. |
 | `simulate: true` verify | Ignored unless the backend runs with `QPAY_MOCK=true`. | Security. |
 | Profile, receipts, history | Require a token (as before). Receipts for another user's payment are 404. | Ownership. |
 | Anything calling `GET/DELETE/PUT /itineraries/:id` without a token | 401 | Ownership. |

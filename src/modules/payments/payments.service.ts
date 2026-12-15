@@ -32,6 +32,8 @@ import { PaymentSettingsService } from './payment-settings.service.js';
 import { QPayClient, type QPayBankUrl } from './qpay/qpay.client.js';
 import { PricingService, type PriceQuote } from '../pricing/pricing.service.js';
 import { sanitizePlanSnapshot } from './plan-snapshot.js';
+import { allSectionKeys, sectionKeys } from './section-fingerprint.js';
+import { PAID_SECTIONS, SECTION_LABELS, normalizeSections, scaleToSections, sectionsPercent as sectionsShare, splitAmount, type PaidSection } from './section-pricing.js';
 import { isDuplicateKeyError } from '../../common/utils/is-duplicate-key-error.js';
 import { UserRole } from '../auth/schemas/user.schema.js';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
@@ -50,6 +52,19 @@ const HISTORY_LIMIT = 100;
 const RECHECK_CONCURRENCY = 5;
 const DEFAULT_TITLE = 'GoAylal аяллын бүрэн төлөвлөгөө';
 
+export interface SectionQuoteResult {
+  readonly currency: string;
+  /** The price of each part on its own, before any discount (the discount is shown once, on the total). */
+  readonly prices: Record<PaidSection, number>;
+  readonly sections: readonly PaidSection[];
+  /** The price of `sections` together (what the invoice would charge). */
+  readonly total: number;
+  /** `total` before the discount, and the discount itself (0 when none applies). */
+  readonly baseTotal: number;
+  readonly discountAmount: number;
+  readonly discountName: string | null;
+}
+
 export interface QPayInvoiceResult {
   readonly transactionId: Types.ObjectId | string;
   readonly transactionNumber: string;
@@ -65,6 +80,8 @@ export interface QPayInvoiceResult {
   readonly currency: string;
   /** True for a free ready plan: it is already settled and unlocked, there is nothing to pay. */
   readonly free?: boolean;
+  /** The parts of the plan this payment unlocks. */
+  readonly sections?: readonly string[];
   readonly qpayInvoice: {
     readonly invoiceId: string;
     readonly qrText: string;
@@ -211,7 +228,11 @@ export class PaymentsService {
     const itinerary = user
       ? await this.findPayableItinerary(dto.itineraryId, user)
       : null;
-    const planSnapshot = sanitizePlanSnapshot(dto.planSnapshot);
+    const sections = normalizeSections(dto.sections);
+    const cleanSnapshot = sanitizePlanSnapshot(dto.planSnapshot);
+    // What each part is paid for is fixed by the choices made for it, taken from the plan before parts are stripped.
+    const keys = sectionKeys(cleanSnapshot, sections);
+    const planSnapshot = withPaidSections(cleanSnapshot, sections);
     const planHash = sha256(JSON.stringify(planSnapshot ?? {}));
     const dedupeKey = user
       ? `u:${user.sub}|${itinerary?._id.toString() ?? planHash}`
@@ -230,8 +251,8 @@ export class PaymentsService {
       });
     }
 
-    const quote = await this.pricing.quote(dto.planId);
-    const reusable = await this.reuseOrExpirePending(dedupeKey, quote);
+    const quote = scaleQuote(await this.pricing.quote(dto.planId), sections);
+    const reusable = await this.reuseOrExpirePending(dedupeKey, quote, sections);
     if (reusable) {
       return this.toInvoiceResult(reusable);
     }
@@ -255,6 +276,8 @@ export class PaymentsService {
         planId: new Types.ObjectId(quote.planId),
         planName: quote.planName,
         planDurationDays: quote.durationDays,
+        sections,
+        sectionKeys: keys,
         baseAmount: quote.basePrice,
         discountAmount: quote.discountAmount,
         discountId: quote.discountId
@@ -270,9 +293,12 @@ export class PaymentsService {
         qpayQrImage: invoice.qrImage,
         qpayShortUrl: invoice.shortUrl,
         qpayUrls: [...invoice.urls],
-        items: [
-          { name: title, quantity: 1, unitPrice: amount, totalPrice: amount },
-        ],
+        items: splitAmount(amount, sections).map(({ section, amount: part }) => ({
+          name: `${title} — ${SECTION_LABELS[section]}`,
+          quantity: 1,
+          unitPrice: part,
+          totalPrice: part,
+        })),
         customerEmail: email,
         planSnapshot: planSnapshot
           ? { ...planSnapshot, invoiceNumber, transactionNumber }
@@ -295,6 +321,55 @@ export class PaymentsService {
         'Нэхэмжлэх үүсгэх үед давхцал гарлаа. Дахин оролдоно уу.',
       );
     }
+  }
+
+  /**
+   * The earlier plan of this user that has exactly these choices (same city, days, travellers, hotel, route and
+   * attractions), if any: which parts it covered and the payment to open it by. It is only shown to the user;
+   * paying for the same plan again is allowed and is charged in full.
+   */
+  async previousPlanFor(
+    rawSnapshot: unknown,
+    user: AuthenticatedUser,
+  ): Promise<{ sections: PaidSection[]; paymentId: string | null }> {
+    const keys = allSectionKeys(sanitizePlanSnapshot(rawSnapshot));
+    const paid = await this.paymentModel
+      .find({
+        userId: new Types.ObjectId(user.sub),
+        status: PaymentStatus.COMPLETED,
+        sectionKeys: { $in: Object.values(keys) },
+      })
+      .select('sectionKeys')
+      .sort({ createdAt: -1 })
+      .lean()
+      .exec();
+    const have = new Set(paid.flatMap((doc) => doc.sectionKeys ?? []));
+    return {
+      sections: PAID_SECTIONS.filter((section) => have.has(keys[section])),
+      paymentId: paid[0] ? String(paid[0]._id) : null,
+    };
+  }
+
+  /**
+   * What each part of the plan costs right now (after the best live discount), and what the chosen parts cost
+   * together: the same amounts an invoice would carry.
+   */
+  async quoteSections(sectionsInput: readonly string[] | undefined, planId?: string): Promise<SectionQuoteResult> {
+    const quote = await this.pricing.quote(planId);
+    const sections = normalizeSections(sectionsInput);
+    const prices = Object.fromEntries(
+      PAID_SECTIONS.map((section) => [section, scaleQuote(quote, [section]).basePrice]),
+    ) as Record<PaidSection, number>;
+    const scaled = scaleQuote(quote, sections);
+    return {
+      currency: 'MNT',
+      prices,
+      sections,
+      total: scaled.finalPrice,
+      baseTotal: scaled.basePrice,
+      discountAmount: scaled.discountAmount,
+      discountName: quote.discountName,
+    };
   }
 
   private async isFreeTrip(slug: string): Promise<boolean> {
@@ -898,6 +973,7 @@ export class PaymentsService {
   private async reuseOrExpirePending(
     dedupeKey: string,
     quote: PriceQuote,
+    sections: readonly PaidSection[],
   ): Promise<PaymentTransactionDocument | null> {
     const pending = await this.paymentModel.findOne({
       dedupeKey,
@@ -909,7 +985,8 @@ export class PaymentsService {
     // An invoice is also stale once the plan or its price changed (the admin edited pricing since).
     const sameQuote =
       pending.amount === quote.finalPrice &&
-      String(pending.planId ?? '') === quote.planId;
+      String(pending.planId ?? '') === quote.planId &&
+      (pending.sections ?? []).join(',') === sections.join(',');
     const age = Date.now() - (pending.createdAt?.getTime() ?? 0);
     if (age < INVOICE_REUSE_WINDOW_MS && sameQuote) {
       return pending;
@@ -955,6 +1032,7 @@ export class PaymentsService {
       discountName: transaction.discountName ?? null,
       currency: transaction.currency,
       ...(transaction.method === PaymentMethod.FREE ? { free: true } : {}),
+      ...(transaction.sections ? { sections: transaction.sections } : {}),
       qpayInvoice: {
         invoiceId: transaction.qpayInvoiceId ?? '',
         qrText: transaction.qpayQrText ?? '',
@@ -964,4 +1042,39 @@ export class PaymentsService {
       },
     };
   }
+}
+
+/** The quote for only the chosen parts of the plan; the discount shrinks with the price. */
+function scaleQuote(quote: PriceQuote, sections: readonly PaidSection[]): PriceQuote {
+  const basePrice = Math.round((quote.basePrice * sectionsShare(sections)) / 100);
+  const finalPrice = scaleToSections(quote.finalPrice, sections);
+  return { ...quote, basePrice, finalPrice, discountAmount: Math.max(0, basePrice - finalPrice) };
+}
+
+/** Snapshot fields that belong to one part of the plan: they are kept only when that part was paid for. */
+const SECTION_SNAPSHOT_KEYS: Readonly<Record<'hotel' | 'route' | 'attractions', readonly string[]>> = {
+  hotel: ['hotelTitle', 'hotelPricePerNight', 'hotelTotalCost', 'roomsCount', 'foodLevel', 'dailyFoodCost', 'foodTotalCost'],
+  route: ['transportTitle', 'transportPricePerPerson', 'transportTotalCost'],
+  attractions: ['attractions', 'attractionsCount', 'attractionsTotalCost'],
+};
+/** Totals reveal every part's price, so they are kept only when all three core parts were paid for. */
+const TOTAL_SNAPSHOT_KEYS = ['grandTotalCost', 'perPersonCost'] as const;
+
+/**
+ * The server decides what was paid for: the snapshot carries the paid parts, nothing that belongs to an unpaid
+ * part (so its prices stay hidden), and club details only with the clubs part.
+ */
+function withPaidSections(
+  snapshot: Record<string, unknown> | undefined,
+  sections: readonly PaidSection[],
+): Record<string, unknown> {
+  const kept: Record<string, unknown> = { ...(snapshot ?? {}) };
+  for (const [section, keys] of Object.entries(SECTION_SNAPSHOT_KEYS)) {
+    if (!sections.includes(section as PaidSection)) for (const key of keys) delete kept[key];
+  }
+  if (!(['hotel', 'route', 'attractions'] as const).every((section) => sections.includes(section))) {
+    for (const key of TOTAL_SNAPSHOT_KEYS) delete kept[key];
+  }
+  const { clubs, ...rest } = kept;
+  return { ...rest, paidSections: [...sections], ...(sections.includes('clubs') && clubs ? { clubs } : {}) };
 }

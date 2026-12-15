@@ -5,6 +5,7 @@ import {
   type QPayInvoiceResult,
   type PaymentVerificationResult,
   type PaymentHistoryItemDto,
+  type SectionQuoteResult,
 } from './payments.service.js';
 import { CreateQPayInvoiceDto } from './dto/create-qpay-invoice.dto.js';
 import { QPayCallbackDto, VerifyPaymentDto } from './dto/verify-payment.dto.js';
@@ -37,6 +38,14 @@ export class PaymentsController {
     @CurrentUser() user: AuthenticatedUser | undefined,
   ): Promise<QPayInvoiceResult> {
     return this.paymentsService.createQPayInvoice(dto, user);
+  }
+
+  @Get('section-prices')
+  @UseGuards(RateLimitGuard)
+  @RateLimit(60)
+  @ApiOperation({ summary: 'Төлөвлөгөөний хэсэг бүрийн үнэ, сонгосон хэсгүүдийн нийлбэр (нийтэд нээлттэй)' })
+  async sectionPrices(@Query('sections') sections?: string): Promise<SectionQuoteResult> {
+    return this.paymentsService.quoteSections(sections ? sections.split(',').slice(0, 8) : undefined);
   }
 
   @Post('qpay/callback')
@@ -120,6 +129,19 @@ export class PaymentsController {
     @Body() body: VerifyPaymentDto,
   ): Promise<PaymentVerificationResult> {
     return this.paymentsService.verifyPaymentById(transactionId, { simulate: body.simulate === true });
+  }
+
+  @Post('paid-sections')
+  @HttpCode(200)
+  @UseGuards(JwtAuthGuard, RateLimitGuard)
+  @RateLimit(60)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Хэрэглэгч яг ижил сонголттой төлөвлөгөөг өмнө гаргаж байсан эсэх (аль хэсгийг, аль төлбөрөөр)' })
+  async paidSections(
+    @Body() body: { planSnapshot?: unknown },
+    @CurrentUser() user: AuthenticatedUser | undefined,
+  ): Promise<{ sections: string[]; paymentId: string | null }> {
+    return this.paymentsService.previousPlanFor(body?.planSnapshot, requireUser(user));
   }
 
   @Get('my')

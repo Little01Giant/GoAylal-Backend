@@ -13,7 +13,7 @@ Pricing the user's two usual shapes for a city X reached via Beijing:
 - Route "Улаанбаатар - Бээжин - X" -> `type: flight`, price = `916,300 + (Бээжин -> X round-trip)`.
 - Route "Улаанбаатар - Замын-Үүд - Эрээн - Бээжин - X" -> `type: combined`, price = `418,260 + (Бээжин -> X round-trip)`.
 
-Other routes: price each new leg on Trip.com the same way and sum them. Dates: depart about 31 days from today, return 5 days later (the catalog's "1 сарын өмнөх эрт захиалгын үнэ"). Put the date basis in the transport `description`. Duration text for multi-leg trips is an estimate; say so in the report.
+Other routes: price each new leg on Trip.com the same way and sum them. Dates (our rule): take the cheapest fare for departures 21 to 42 days after the day you check, return 5 days later; check several departure dates across that window (at most 3 days apart) (the catalog's "1 сарын өмнөх эрт захиалгын үнэ"). Put the date basis in the transport `description`. Duration text for multi-leg trips is an estimate; say so in the report.
 
 Hotels (1 night, 1 room): tiers 2 / 3 / 5 star, each priced as the average of several hotels (hostels, capsules and dorm beds excluded; name them in `locationDesc`). Unsplash stand-in images are shared across cities (the ones in `reference/city-spec.example.json`).
 

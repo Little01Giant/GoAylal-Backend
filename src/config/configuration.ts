@@ -54,6 +54,8 @@ export default () => {
     },
     admin: {
       emails: list(process.env.ADMIN_EMAILS ?? 'munkhuu.munkhsaihan01@gmail.com'),
+      // Payments of these accounts (the owner's own test accounts) are kept, but left out of the dashboard figures.
+      statsExcludedEmails: list(process.env.STATS_EXCLUDED_EMAILS ?? ''),
       devToken: !isProduction && isTruthy(process.env.ALLOW_DEV_ADMIN_TOKEN),
     },
     // Test/dev escape hatch only; validateEnv rejects it in production.

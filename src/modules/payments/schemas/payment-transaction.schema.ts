@@ -66,6 +66,14 @@ export class PaymentTransaction {
   @Prop({ type: Number, required: false })
   planDurationDays?: number;
 
+  /** Which parts of the plan this payment unlocks (hotel, route, attractions, clubs). */
+  @Prop({ type: [String], default: undefined })
+  sections?: string[];
+
+  /** `section:fingerprint` per paid part: the exact choices each part was paid for (see section-fingerprint). */
+  @Prop({ type: [String], default: undefined, index: true })
+  sectionKeys?: string[];
+
   @Prop({ type: Number, required: false })
   baseAmount?: number;
 
