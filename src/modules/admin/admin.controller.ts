@@ -48,7 +48,7 @@ export class AdminController {
   @Get('transactions')
   @ApiOperation({ summary: 'Бүх гүйлгээнүүдийн жагсаалт (page ≥ 1, 1 ≤ limit ≤ 100)' })
   @ApiResponse({ status: 200, description: 'Гүйлгээнүүдийн жагсаалт' })
-  async getTransactions(@Query() query: AdminTransactionsQueryDto): Promise<Page<PaymentTransactionDocument>> {
+  async getTransactions(@Query() query: AdminTransactionsQueryDto): Promise<Page<Record<string, unknown>>> {
     return this.adminService.getTransactions(query);
   }
 

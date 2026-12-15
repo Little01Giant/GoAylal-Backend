@@ -1,4 +1,4 @@
-const STRING_KEYS = ['destinationName', 'destinationKey', 'hotelTitle', 'transportTitle'] as const;
+const STRING_KEYS = ['destinationName', 'destinationKey', 'hotelTitle', 'transportTitle', 'foodLevel'] as const;
 const NUMBER_KEYS = [
   'daysCount',
   'nightsCount',
@@ -10,12 +10,15 @@ const NUMBER_KEYS = [
   'transportTotalCost',
   'attractionsCount',
   'attractionsTotalCost',
+  'dailyFoodCost',
+  'foodTotalCost',
   'grandTotalCost',
   'perPersonCost',
 ] as const;
 
 const MAX_STRING_LENGTH = 200;
 const MAX_ATTRACTIONS = 50;
+const MAX_CLUBS = 10;
 const MAX_AMOUNT = 10_000_000_000;
 
 function cleanString(value: unknown): string | undefined {
@@ -58,6 +61,24 @@ export function sanitizePlanSnapshot(raw: unknown): Record<string, unknown> | un
           name,
           price: cleanNumber(item.price) ?? 0,
           category: cleanString(item.category) ?? '',
+        },
+      ];
+    });
+  }
+
+  if (Array.isArray(source.clubs)) {
+    clean.clubs = source.clubs.slice(0, MAX_CLUBS).flatMap((entry: unknown) => {
+      if (typeof entry !== 'object' || entry === null) return [];
+      const item = entry as Record<string, unknown>;
+      const name = cleanString(item.name);
+      if (!name) return [];
+      return [
+        {
+          name,
+          kind: cleanString(item.kind) ?? '',
+          area: cleanString(item.area) ?? '',
+          description: typeof item.description === 'string' ? item.description.trim().slice(0, 600) : '',
+          ...(cleanString(item.imageUrl) ? { imageUrl: cleanString(item.imageUrl) } : {}),
         },
       ];
     });

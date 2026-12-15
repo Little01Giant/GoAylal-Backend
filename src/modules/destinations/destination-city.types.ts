@@ -47,6 +47,15 @@ export interface SeedTransport {
   priceCheckedAt?: string;
 }
 
+export interface SeedClub {
+  name: string;
+  kind: string;
+  area: string;
+  description: string;
+  imageUrl?: string;
+  sourceUrl?: string;
+}
+
 export interface SeedDestinationCity {
   key: string;
   name: string;
@@ -55,6 +64,12 @@ export interface SeedDestinationCity {
   flag: string;
   tag: string;
   description?: string;
+  /** Average food, snacks and drinks spend per person per day (MNT). */
+  dailyFoodCost?: number;
+  /** Generous (Элбэг их) level of the same spend (MNT). */
+  dailyFoodCostPlentiful?: number;
+  /** Top nightlife venues (information only). */
+  clubs?: SeedClub[];
   attractions: SeedAttraction[];
   hotels: SeedHotel[];
   transports: SeedTransport[];
