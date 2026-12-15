@@ -2,6 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import compression from 'compression';
 import type { NextFunction, Request, Response } from 'express';
 import { AllExceptionsFilter } from './filters/http-exception.filter.js';
 import { TransformInterceptor } from './interceptors/transform.interceptor.js';
@@ -32,6 +33,8 @@ export function configureApp(app: INestApplication): void {
   express.set('trust proxy', config.get<number>('trustProxy') ?? 0);
   express.useBodyParser('json', { limit: BODY_LIMIT });
   express.use(securityHeaders(isProduction));
+  // City data is a large JSON; gzip cuts what a phone has to download (responses under 1kb are left alone).
+  express.use(compression());
   express.enableCors({
     origin: config.get<string[]>('corsOrigins') ?? [],
     credentials: true,
