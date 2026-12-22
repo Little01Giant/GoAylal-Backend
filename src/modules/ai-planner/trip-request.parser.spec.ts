@@ -10,6 +10,14 @@ describe('parseTripRequest', () => {
     expect(parseTripRequest('Halong bay руу явна').cityKey).toBe('hanoi');
   });
 
+  it('detects Jeju before the country-level Korea entry', () => {
+    expect(parseTripRequest('Солонгос Жэжү 5 өдөр').cityKey).toBe('jeju');
+  });
+
+  it('detects Osaka before the country-level Japan entry', () => {
+    expect(parseTripRequest('Япон Осака 5 өдөр').cityKey).toBe('osaka');
+  });
+
   it('returns no city instead of defaulting to beijing', () => {
     expect(parseTripRequest('Сайн байна уу').cityKey).toBeUndefined();
   });
