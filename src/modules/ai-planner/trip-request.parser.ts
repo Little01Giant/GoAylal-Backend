@@ -1,6 +1,8 @@
 const CITY_KEYWORDS: ReadonlyArray<readonly [string, readonly string[]]> = [
   ['shanghai', ['шанхай', 'shanghai']],
+  ['osaka', ['осака', 'osaka']],
   ['tokyo', ['токио', 'tokyo', 'япон', 'japan']],
+  ['jeju', ['жэжү', 'чэжү', 'жэжу', 'чежү', 'jeju']],
   ['seoul', ['сөүл', 'seoul', 'солонгос', 'korea']],
   ['phuket', ['пукет', 'пхукет', 'phuket']],
   ['bangkok', ['бангкок', 'bangkok', 'тайланд', 'thailand']],
