@@ -15,6 +15,30 @@ export class DestinationClub {
   @Prop({ required: false }) sourceUrl?: string;
 }
 
+export const SHOP_KINDS = ['mall', 'outlet', 'local'] as const;
+export type ShopKind = (typeof SHOP_KINDS)[number];
+
+/** A shop photo and where it came from. */
+export class DestinationShopImage {
+  @Prop({ required: true }) url: string;
+  /** The page the photo came from; linked from the photo. */
+  @Prop({ required: true }) page: string;
+  /** Only for freely licensed photos. */
+  @Prop() license?: string;
+  /** Author, or the source site's name. */
+  @Prop({ required: true }) credit: string;
+}
+
+export class DestinationShop {
+  @Prop({ required: true }) name: string;
+  /** Name in the local script, to show a driver or search a local map. */
+  @Prop({ required: false }) localName?: string;
+  @Prop({ required: true, type: String, enum: SHOP_KINDS }) kind: ShopKind;
+  @Prop({ required: true }) area: string;
+  @Prop({ required: true }) description: string;
+  @Prop({ type: [Object], default: undefined }) images?: DestinationShopImage[];
+}
+
 @Schema({ timestamps: true, collection: 'destinations' })
 export class Destination {
   @Prop({ required: true, unique: true })
@@ -48,13 +72,17 @@ export class Destination {
   @Prop({ required: false, min: 0 })
   dailyFoodCost?: number;
 
-  /** The same spend for the generous (Элбэг их) level: sit-down meals, desserts, more drinks. */
+  /** The same spend for the generous (Хангалттай) level: sit-down meals, desserts, more drinks. */
   @Prop({ required: false, min: 0 })
   dailyFoodCostPlentiful?: number;
 
   /** Top nightlife venues of the city (information only, never part of the trip cost). */
   @Prop({ type: [Object], default: undefined })
   clubs?: DestinationClub[];
+
+  /** Malls, outlets and local clothing places (information only, never part of the trip cost). */
+  @Prop({ type: [Object], default: undefined })
+  shops?: DestinationShop[];
 }
 
 export const DestinationSchema = SchemaFactory.createForClass(Destination);

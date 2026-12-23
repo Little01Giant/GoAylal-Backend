@@ -39,7 +39,7 @@ export class CreateQPayInvoiceDto {
   title?: string | undefined;
 
   @ApiPropertyOptional({
-    description: 'Нээх хэсгүүд: hotel, route, attractions, clubs. Өгөөгүй бол үндсэн 3 хэсэг.',
+    description: 'Нээх хэсгүүд: hotel, route, attractions, clubs, shopping. Өгөөгүй бол үндсэн 3 хэсэг.',
     enum: PAID_SECTIONS,
     isArray: true,
   })

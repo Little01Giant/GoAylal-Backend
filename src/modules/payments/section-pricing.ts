@@ -1,25 +1,28 @@
 import { MIN_PAYABLE_MNT } from '../pricing/pricing.constants.js';
 
 /** The parts of a plan that are unlocked (and paid for) separately. Food and snacks belong to the hotel part. */
-export const PAID_SECTIONS = ['hotel', 'route', 'attractions', 'clubs'] as const;
+export const PAID_SECTIONS = ['hotel', 'route', 'attractions', 'clubs', 'shopping'] as const;
 export type PaidSection = (typeof PAID_SECTIONS)[number];
 
 /** The three core parts together cost exactly the pricing plan's price (percent of it). */
 export const CORE_SECTIONS: readonly PaidSection[] = ['hotel', 'route', 'attractions'];
 
-/** Share of the pricing plan's price per section. Clubs are an optional extra on top of the plan price. */
+/** Share of the pricing plan's price per section. Clubs and shopping are optional extras on top of the plan price. */
 export const SECTION_PERCENT: Readonly<Record<PaidSection, number>> = {
   hotel: 40,
   route: 30,
   attractions: 30,
   clubs: 10,
+  // 2,000₮ on the 18,000₮ plan.
+  shopping: 100 / 9,
 };
 
 export const SECTION_LABELS: Readonly<Record<PaidSection, string>> = {
   hotel: 'Буудал, хоол унд',
-  route: 'Маршрут, тээвэр',
+  route: 'Зам, тээвэр',
   attractions: 'Үзвэр',
   clubs: 'Club-ийн мэдээлэл',
+  shopping: 'Shopping мэдээлэл',
 };
 
 /** Valid, de-duplicated sections in a fixed order; nothing valid means the three core sections. */

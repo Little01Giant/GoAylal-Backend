@@ -39,7 +39,7 @@ Base URL `/api/v1`. This file is the contract the backend is built and tested ag
 ### Destinations (public, read-only)
 | Route | Response |
 |---|---|
-| `GET /destinations?countryKey&popular` | destinations. |
+| `GET /destinations?countryKey&popular` | destinations, without `clubs` and `shops` (both come with `/destinations/:key`). |
 | `GET /destinations/suggested-trips` | active curated trips (`id` = slug). Registered before `:key`. |
 | `GET /destinations/:key` | `{ key, name, country, countryKey, flag, tag, description, attractions[], hotels[], transports[] }`; each item has a stable `id`. All rows are returned (no de-duplication). 404 `NOT_FOUND` for an unknown key. |
 

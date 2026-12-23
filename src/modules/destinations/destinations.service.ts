@@ -71,18 +71,19 @@ export class DestinationsService {
     if (query?.countryKey) filter.countryKey = query.countryKey;
     if (query?.popular !== undefined) filter.popular = query.popular;
 
-    return this.destinationModel.find(filter).lean<Destination[]>().exec();
+    // A list row is only what a city chooser needs; clubs and shops (most of each document) come with `/:key`.
+    return this.destinationModel.find(filter).select('-clubs -shops').lean<Destination[]>().exec();
   }
 
   async findByKey(key: string): Promise<SeedDestinationCity> {
-    const destination = await this.destinationModel.findOne({ key }).lean().exec();
+    // All four reads are keyed by the city, so they go to the database together instead of one round trip after another.
+    const [destination, attractions, hotels, transports] = await Promise.all([
+      this.destinationModel.findOne({ key }).lean().exec(),
+      this.attractionModel.find({ destinationKey: key }).sort({ rank: 1, _id: 1 }).lean().exec(),
+      this.hotelModel.find({ destinationKey: key }).lean().exec(),
+      this.transportModel.find({ destinationKey: key }).lean().exec(),
+    ]);
     if (destination) {
-      const [attractions, hotels, transports] = await Promise.all([
-        this.attractionModel.find({ destinationKey: key }).sort({ rank: 1, _id: 1 }).lean().exec(),
-        this.hotelModel.find({ destinationKey: key }).lean().exec(),
-        this.transportModel.find({ destinationKey: key }).lean().exec(),
-      ]);
-
       return publicCity({
         key: destination.key,
         name: destination.name,
@@ -94,6 +95,7 @@ export class DestinationsService {
         ...(destination.dailyFoodCost === undefined ? {} : { dailyFoodCost: destination.dailyFoodCost }),
         ...(destination.dailyFoodCostPlentiful === undefined ? {} : { dailyFoodCostPlentiful: destination.dailyFoodCostPlentiful }),
         ...(destination.clubs === undefined ? {} : { clubs: destination.clubs }),
+        ...(destination.shops === undefined ? {} : { shops: destination.shops }),
         attractions: (attractions as LeanAttraction[]).map((a) => ({ ...a, id: a._id.toString() })),
         hotels: (hotels as LeanHotel[]).map((h) => ({ ...h, id: h._id.toString() })),
         transports: (transports as LeanTransport[]).map((t) => ({ ...t, id: t._id.toString() })),
@@ -146,6 +148,7 @@ export class DestinationsService {
             ...(city.dailyFoodCost === undefined ? {} : { dailyFoodCost: city.dailyFoodCost }),
             ...(city.dailyFoodCostPlentiful === undefined ? {} : { dailyFoodCostPlentiful: city.dailyFoodCostPlentiful }),
             ...(city.clubs === undefined ? {} : { clubs: city.clubs }),
+            ...(city.shops === undefined ? {} : { shops: city.shops }),
             imageUrl: firstAttraction?.imageUrl,
             ...(options.popular === undefined ? {} : { popular: options.popular }),
           },

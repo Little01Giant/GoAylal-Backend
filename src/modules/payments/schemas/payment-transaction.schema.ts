@@ -66,7 +66,7 @@ export class PaymentTransaction {
   @Prop({ type: Number, required: false })
   planDurationDays?: number;
 
-  /** Which parts of the plan this payment unlocks (hotel, route, attractions, clubs). */
+  /** Which parts of the plan this payment unlocks (hotel, route, attractions, clubs, shopping). */
   @Prop({ type: [String], default: undefined })
   sections?: string[];
 

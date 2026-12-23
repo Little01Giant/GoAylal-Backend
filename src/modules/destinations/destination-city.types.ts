@@ -56,6 +56,22 @@ export interface SeedClub {
   sourceUrl?: string;
 }
 
+export interface SeedShopImage {
+  url: string;
+  page: string;
+  license?: string;
+  credit: string;
+}
+
+export interface SeedShop {
+  name: string;
+  localName?: string;
+  kind: 'mall' | 'outlet' | 'local';
+  area: string;
+  description: string;
+  images?: SeedShopImage[];
+}
+
 export interface SeedDestinationCity {
   key: string;
   name: string;
@@ -66,10 +82,12 @@ export interface SeedDestinationCity {
   description?: string;
   /** Average food, snacks and drinks spend per person per day (MNT). */
   dailyFoodCost?: number;
-  /** Generous (Элбэг их) level of the same spend (MNT). */
+  /** Generous (Хангалттай) level of the same spend (MNT). */
   dailyFoodCostPlentiful?: number;
   /** Top nightlife venues (information only). */
   clubs?: SeedClub[];
+  /** Malls, outlets and local clothing places (information only). */
+  shops?: SeedShop[];
   attractions: SeedAttraction[];
   hotels: SeedHotel[];
   transports: SeedTransport[];

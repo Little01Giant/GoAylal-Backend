@@ -13,6 +13,14 @@ describe('section pricing', () => {
     expect(scaleToSections(100_000, ['hotel', 'route', 'attractions', 'clubs'])).toBe(110_000);
   });
 
+  it('charges 2,000₮ for shopping on the 18,000₮ plan, alone or with everything else', () => {
+    expect(scaleToSections(18_000, ['shopping'])).toBe(2_000);
+    expect(scaleToSections(18_000, ['clubs', 'shopping'])).toBe(3_800);
+    expect(scaleToSections(18_000, ['hotel', 'route', 'attractions', 'clubs', 'shopping'])).toBe(21_800);
+    const parts = splitAmount(21_800, ['hotel', 'route', 'attractions', 'clubs', 'shopping']);
+    expect(parts.map((p) => p.amount)).toEqual([7_200, 5_400, 5_400, 1_800, 2_000]);
+  });
+
   it('never goes below the minimum payable amount', () => {
     expect(scaleToSections(100, ['clubs'])).toBe(100);
   });
