@@ -18,6 +18,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { AttractionCategory } from '../../destinations/schemas/attraction.schema.js';
+import { SHOP_KINDS, type ShopKind } from '../../destinations/schemas/destination.schema.js';
 import { TransportType } from '../../destinations/schemas/transport.schema.js';
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -274,6 +275,28 @@ export class UpsertClubDto {
   @ApiProperty({ required: false }) @IsOptional() @IsString() @Matches(HTTP_URL, { message: `sourceUrl ${URL_MESSAGE}` }) @MaxLength(800) sourceUrl?: string;
 }
 
+export class UpsertShopImageDto {
+  @ApiProperty() @IsString() @Matches(HTTP_URL, { message: `url ${URL_MESSAGE}` }) @MaxLength(800) url: string;
+  @ApiProperty() @IsString() @Matches(HTTP_URL, { message: `page ${URL_MESSAGE}` }) @MaxLength(800) page: string;
+  @ApiProperty({ example: 'CC BY-SA 4.0', required: false }) @IsOptional() @IsString() @MaxLength(80) license?: string;
+  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(120) credit: string;
+}
+
+export class UpsertShopDto {
+  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(120) name: string;
+  @ApiProperty({ required: false }) @IsOptional() @IsString() @MaxLength(120) localName?: string;
+  @ApiProperty({ enum: SHOP_KINDS }) @IsIn([...SHOP_KINDS]) kind: ShopKind;
+  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(160) area: string;
+  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(600) description: string;
+  @ApiProperty({ type: [UpsertShopImageDto], required: false })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(3)
+  @ValidateNested({ each: true })
+  @Type(() => UpsertShopImageDto)
+  images?: UpsertShopImageDto[];
+}
+
 export class UpsertDestinationDto {
   @ApiProperty({ example: 'Шанхай' })
   @IsString()
@@ -318,7 +341,7 @@ export class UpsertDestinationDto {
   @Max(5_000_000)
   dailyFoodCost?: number;
 
-  @ApiProperty({ required: false, example: 200000, description: 'Элбэг их түвшний 1 хүний өдрийн хоол унд, ойр зуурын зардал (MNT)' })
+  @ApiProperty({ required: false, example: 200000, description: 'Хангалттай түвшний 1 хүний өдрийн хоол унд, ойр зуурын зардал (MNT)' })
   @IsOptional()
   @IsNumber()
   @Min(0)
@@ -332,6 +355,14 @@ export class UpsertDestinationDto {
   @ValidateNested({ each: true })
   @Type(() => UpsertClubDto)
   clubs?: UpsertClubDto[];
+
+  @ApiProperty({ type: [UpsertShopDto], required: false, description: 'Mall, outlet, local хувцасны газар (мэдээллийн зорилготой)' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(15)
+  @ValidateNested({ each: true })
+  @Type(() => UpsertShopDto)
+  shops?: UpsertShopDto[];
 
   @ApiProperty({ required: false, description: 'Онцлох чиглэл эсэх. Өгөхгүй бол шинэ хотыг онцлох болгоно.' })
   @IsOptional()

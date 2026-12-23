@@ -47,6 +47,7 @@ const INVOICE_REUSE_WINDOW_MS = 15 * 60 * 1000;
 const EXPIRY_CHECK_SPACING_MS = 30 * 1000;
 /** Reference numbers are numbered per calendar day in Ulaanbaatar time (UTC+8). */
 const ULAANBAATAR_OFFSET_MS = 8 * 60 * 60 * 1000;
+const DISPLAY_TIME_ZONE = 'Asia/Ulaanbaatar';
 const HISTORY_LIMIT = 100;
 /** QPay is an external call, so a bulk re-check runs a few at a time rather than all at once. */
 const RECHECK_CONCURRENCY = 5;
@@ -773,9 +774,10 @@ export class PaymentsService {
       paymentMethod: doc.method,
       paymentMethodLabel: 'QPay (QR код)',
       bankName: 'Хаан Банк / QPay',
+      // Payers are in Mongolia; without a time zone a server running on UTC would show the time 8 hours early.
       paidAt: new Date(
         doc.paidAt ?? doc.createdAt ?? Date.now(),
-      ).toLocaleString('mn-MN'),
+      ).toLocaleString('mn-MN', { timeZone: DISPLAY_TIME_ZONE }),
       amount: doc.amount,
       status: doc.status,
       statusLabel: STATUS_LABELS[doc.status],
@@ -1068,7 +1070,7 @@ function withPaidSections(
   snapshot: Record<string, unknown> | undefined,
   sections: readonly PaidSection[],
 ): Record<string, unknown> {
-  const kept: Record<string, unknown> = { ...(snapshot ?? {}) };
+  const kept: Record<string, unknown> = { ...snapshot };
   for (const [section, keys] of Object.entries(SECTION_SNAPSHOT_KEYS)) {
     if (!sections.includes(section as PaidSection)) for (const key of keys) delete kept[key];
   }

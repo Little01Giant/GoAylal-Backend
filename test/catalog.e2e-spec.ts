@@ -99,6 +99,23 @@ describe('Catalog: database-only cities, idempotent upsert and public contract',
     expect(list).not.toContain('priceCheckedAt');
   });
 
+  it('keeps clubs and shops out of the list and sends them with the city', async () => {
+    const extra = {
+      ...makeCity('shanghai', 'Шанхай', 2),
+      clubs: [{ name: 'Club', kind: 'Techno', area: 'Center', description: 'd' }],
+      shops: [{ name: 'Mall', kind: 'mall' as const, area: 'Center', description: 'd' }],
+    };
+    await service.upsertCity(extra);
+    const rows = (await ctx.http.get('/api/v1/destinations').expect(200)).body.data as Record<string, unknown>[];
+    const row = rows.find((d) => d.key === extra.key);
+    expect(row).toMatchObject({ key: extra.key, name: extra.name, flag: extra.flag, tag: extra.tag });
+    expect(row).not.toHaveProperty('clubs');
+    expect(row).not.toHaveProperty('shops');
+    const detail = (await ctx.http.get(`/api/v1/destinations/${extra.key}`).expect(200)).body.data;
+    expect(detail.clubs).toHaveLength(1);
+    expect(detail.shops).toHaveLength(1);
+  });
+
   it('lists destinations and 404s on an unknown key', async () => {
     const list = await ctx.http.get('/api/v1/destinations').expect(200);
     expect(list.body.data.map((d: { key: string }) => d.key)).toContain(city.key);

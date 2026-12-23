@@ -298,7 +298,7 @@ export class AdminService implements OnModuleInit {
         image: u.image,
         role: u.role,
         isActive: u.isActive,
-        createdAt: u.createdAt ? new Date(u.createdAt).toLocaleDateString('mn-MN') : '',
+        createdAt: u.createdAt ? new Date(u.createdAt).toLocaleDateString('mn-MN', { timeZone: 'Asia/Ulaanbaatar' }) : '',
         totalSpent: (own?.spent ?? 0) + (guest?.spent ?? 0),
         transactionsCount: (own?.count ?? 0) + (guest?.count ?? 0),
       };

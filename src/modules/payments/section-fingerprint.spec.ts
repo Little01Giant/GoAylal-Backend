@@ -39,7 +39,7 @@ describe('section fingerprint', () => {
 
   it('changes every part when the trip itself changes', () => {
     const longer = { ...base, daysCount: 7 };
-    for (const section of ['hotel', 'route', 'attractions', 'clubs'] as const) {
+    for (const section of ['hotel', 'route', 'attractions', 'clubs', 'shopping'] as const) {
       expect(sectionFingerprint(longer, section)).not.toBe(sectionFingerprint(base, section));
     }
   });
