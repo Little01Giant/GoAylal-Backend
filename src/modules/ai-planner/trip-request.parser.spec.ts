@@ -14,6 +14,34 @@ describe('parseTripRequest', () => {
     expect(parseTripRequest('Солонгос Жэжү 5 өдөр').cityKey).toBe('jeju');
   });
 
+  it('detects Shenzhen before the country-level China entry', () => {
+    expect(parseTripRequest('Хятад Шэньжэнь 5 өдөр').cityKey).toBe('shenzhen');
+  });
+
+  it('detects San Francisco', () => {
+    expect(parseTripRequest('АНУ Сан Франциско 5 өдөр').cityKey).toBe('sanfrancisco');
+  });
+
+  it('detects Chicago', () => {
+    expect(parseTripRequest('АНУ Чикаго 5 өдөр').cityKey).toBe('chicago');
+  });
+
+  it('detects Las Vegas', () => {
+    expect(parseTripRequest('АНУ Лас Вегас 5 өдөр').cityKey).toBe('lasvegas');
+  });
+
+  it('detects New York', () => {
+    expect(parseTripRequest('АНУ Нью-Йорк 7 өдөр').cityKey).toBe('newyork');
+  });
+
+  it('detects Kyoto before the country-level Japan entry', () => {
+    expect(parseTripRequest('Япон Киото 5 өдөр').cityKey).toBe('kyoto');
+  });
+
+  it('detects Pattaya before the country-level Thailand entry', () => {
+    expect(parseTripRequest('Тайланд Паттаяа 5 өдөр').cityKey).toBe('pattaya');
+  });
+
   it('detects Osaka before the country-level Japan entry', () => {
     expect(parseTripRequest('Япон Осака 5 өдөр').cityKey).toBe('osaka');
   });

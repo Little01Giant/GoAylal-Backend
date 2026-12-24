@@ -19,7 +19,7 @@ export const SECTION_PERCENT: Readonly<Record<PaidSection, number>> = {
 
 export const SECTION_LABELS: Readonly<Record<PaidSection, string>> = {
   hotel: 'Буудал, хоол унд',
-  route: 'Зам, тээвэр',
+  route: 'Зам (маршрут)',
   attractions: 'Үзвэр',
   clubs: 'Club-ийн мэдээлэл',
   shopping: 'Shopping мэдээлэл',
