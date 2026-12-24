@@ -1,15 +1,22 @@
 const CITY_KEYWORDS: ReadonlyArray<readonly [string, readonly string[]]> = [
   ['shanghai', ['шанхай', 'shanghai']],
   ['osaka', ['осака', 'osaka']],
+  ['kyoto', ['киото', 'кёото', 'kyoto']],
+  ['sanfrancisco', ['сан франциско', 'сан-франциско', 'санфранциско', 'франциско', 'san francisco']],
+  ['chicago', ['чикаго', 'chicago']],
+  ['lasvegas', ['лас вегас', 'лас-вегас', 'ласвегас', 'вегас', 'las vegas', 'vegas']],
+  ['newyork', ['нью-йорк', 'нью йорк', 'ньюёрк', 'new york', 'newyork']],
   ['tokyo', ['токио', 'tokyo', 'япон', 'japan']],
   ['jeju', ['жэжү', 'чэжү', 'жэжу', 'чежү', 'jeju']],
   ['seoul', ['сөүл', 'seoul', 'солонгос', 'korea']],
   ['phuket', ['пукет', 'пхукет', 'phuket']],
+  ['pattaya', ['паттаяа', 'паттая', 'патая', 'pattaya', 'pataya']],
   ['bangkok', ['бангкок', 'bangkok', 'тайланд', 'thailand']],
   ['danang', ['дананг', 'danang', 'хой ан', 'hoi an']],
   ['hanoi', ['ханой', 'hanoi', 'халонг', 'halong']],
   ['dubai', ['дубай', 'dubai', 'эмират', 'uae']],
   ['khuvsgul', ['хөвсгөл', 'нуур', 'khuvsgul']],
+  ['shenzhen', ['шэньжэнь', 'шэньжэн', 'шенжэнь', 'шенжен', 'shenzhen']],
   ['beijing', ['бээжин', 'beijing', 'хятад', 'china']],
 ];
 
