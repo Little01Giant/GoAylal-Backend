@@ -99,7 +99,21 @@ describe('Catalog: database-only cities, idempotent upsert and public contract',
     expect(list).not.toContain('priceCheckedAt');
   });
 
-  it('keeps clubs and shops out of the list and sends them with the city', async () => {
+  it('lists the season advice of the cities that have it, and nothing else about them', async () => {
+    const travelTips = {
+      seasons: [{ name: 'Зун', months: [6, 7, 8], high: 31, low: 22, summary: 's', wear: ['a'], pack: ['b'], cautions: [] }],
+      rules: ['r'],
+      sources: [{ label: 'x', url: 'https://source.invalid' }],
+      checkedAt: '2026-12-25',
+    };
+    await service.upsertCity({ ...makeCity('seoul', 'Сөүл'), travelTips });
+    const res = await ctx.http.get('/api/v1/destinations/seasons').expect(200);
+    expect(res.body.data).toEqual([
+      { key: 'seoul', name: 'Сөүл', country: 'Хятад', countryKey: 'china', flag: '🇨🇳', travelTips },
+    ]);
+  });
+
+  it('keeps clubs and shops out of the list and says only how many the city has', async () => {
     const extra = {
       ...makeCity('shanghai', 'Шанхай', 2),
       clubs: [{ name: 'Club', kind: 'Techno', area: 'Center', description: 'd' }],
@@ -112,8 +126,10 @@ describe('Catalog: database-only cities, idempotent upsert and public contract',
     expect(row).not.toHaveProperty('clubs');
     expect(row).not.toHaveProperty('shops');
     const detail = (await ctx.http.get(`/api/v1/destinations/${extra.key}`).expect(200)).body.data;
-    expect(detail.clubs).toHaveLength(1);
-    expect(detail.shops).toHaveLength(1);
+    expect(detail).not.toHaveProperty('clubs');
+    expect(detail).not.toHaveProperty('shops');
+    expect(detail.clubCount).toBe(1);
+    expect(detail.shopCounts).toEqual({ mall: 1, outlet: 0, local: 0 });
   });
 
   it('lists destinations and 404s on an unknown key', async () => {

@@ -6,13 +6,15 @@ import type { Request } from 'express';
 export interface RateLimitOptions {
   readonly limit: number;
   readonly windowMs: number;
+  /** Count by the signed-in user instead of the address: for routes another server calls on users' behalf. */
+  readonly perUser: boolean;
 }
 
 const RATE_LIMIT_KEY = 'rate-limit';
 
-/** Per-client request cap for a route. Counters are in-memory, so under PM2 cluster mode the cap applies per worker. */
-export const RateLimit = (limit: number, windowMs: number = 60_000): MethodDecorator & ClassDecorator =>
-  SetMetadata(RATE_LIMIT_KEY, { limit, windowMs } satisfies RateLimitOptions);
+/** Per-client request cap for a route (per address, or per signed-in user when asked; the auth guard must run first). Counters are in-memory, so under PM2 cluster mode the cap applies per worker. */
+export const RateLimit = (limit: number, windowMs: number = 60_000, { perUser = false } = {}): MethodDecorator & ClassDecorator =>
+  SetMetadata(RATE_LIMIT_KEY, { limit, windowMs, perUser } satisfies RateLimitOptions);
 
 interface Bucket {
   count: number;
@@ -42,8 +44,9 @@ export class RateLimitGuard implements CanActivate {
       return true;
     }
 
-    const request = context.switchToHttp().getRequest<Request>();
-    const key = `${context.getClass().name}:${context.getHandler().name}:${request.ip ?? 'unknown'}`;
+    const request = context.switchToHttp().getRequest<Request & { user?: { sub?: string } }>();
+    const client = (options.perUser ? request.user?.sub : undefined) ?? request.ip ?? 'unknown';
+    const key = `${context.getClass().name}:${context.getHandler().name}:${client}`;
     const now = Date.now();
     const bucket = this.buckets.get(key);
 

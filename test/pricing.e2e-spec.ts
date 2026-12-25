@@ -395,6 +395,28 @@ describe('Admin pricing: plans, discounts, payment settings and bulk actions', (
   });
 
   describe('payment settings', () => {
+    it('lets the dashboard set what the travel-app guides cost', async () => {
+      const price = async () => (await ctx.http.get('/api/v1/payments/apps/price').expect(200)).body.data.amount;
+      const set = await ctx.http.put(SETTINGS).set(as(admin)).send({ appsFeeMnt: 3000 }).expect(200);
+      expect(set.body.data).toMatchObject({ appsFeeMnt: 3000, sources: { appsFeeMnt: 'dashboard' } });
+      expect(await price()).toBe(3000);
+      const invoice = await ctx.http
+        .post('/api/v1/payments/apps/create-invoice')
+        .set(as(member))
+        .send({ country: 'japan' })
+        .expect(201);
+      expect(invoice.body.data.amount).toBe(3000);
+
+      for (const appsFeeMnt of [0, 2500.5, '3000']) {
+        await ctx.http.put(SETTINGS).set(as(admin)).send({ appsFeeMnt }).expect(400);
+      }
+      await ctx.http.put(SETTINGS).set(as(member)).send({ appsFeeMnt: 100 }).expect(403);
+
+      const back = await ctx.http.put(SETTINGS).set(as(admin)).send({ appsFeeMnt: null }).expect(200);
+      expect(back.body.data).toMatchObject({ appsFeeMnt: 2500, sources: { appsFeeMnt: 'environment' } });
+      expect(await price()).toBe(2500);
+    });
+
     it('reports the environment value, lets the dashboard override it, and can fall back', async () => {
       const initial = await ctx.http.get(SETTINGS).set(as(admin)).expect(200);
       expect(initial.body.data).toMatchObject({

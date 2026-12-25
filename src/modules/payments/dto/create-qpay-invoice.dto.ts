@@ -1,6 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { ArrayMaxSize, IsArray, IsEmail, IsIn, IsNumber, IsObject, IsOptional, IsString, MaxLength } from 'class-validator';
 import { PAID_SECTIONS } from '../section-pricing.js';
+import { APP_COUNTRIES, type AppCountry } from '../apps-access.js';
 
 /**
  * Pricing is server-side: the amount comes from the chosen pricing plan (the default plan when none is
@@ -48,6 +49,11 @@ export class CreateQPayInvoiceDto {
   @ArrayMaxSize(PAID_SECTIONS.length)
   @IsIn(PAID_SECTIONS, { each: true })
   sections?: string[] | undefined;
+
+  @ApiPropertyOptional({ description: 'Төлөвлөгөөтэй хамт авах аяллын аппын зааврын улс (нэвтэрсэн хэрэглэгч)' })
+  @IsOptional()
+  @IsIn(Object.keys(APP_COUNTRIES))
+  appsCountry?: AppCountry | undefined;
 
   @ApiPropertyOptional({ description: 'Төлөвлөгөөний хураангуй (зөвхөн харуулах зориулалттай)' })
   @IsOptional()

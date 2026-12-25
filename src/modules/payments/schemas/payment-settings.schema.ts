@@ -20,6 +20,10 @@ export class PaymentSettings {
   @Prop({ type: Boolean, required: false })
   emailEnabled?: boolean;
 
+  /** What one country's travel-app guides cost, MNT. */
+  @Prop({ type: Number, required: false })
+  appsFeeMnt?: number;
+
   updatedAt?: Date;
 }
 

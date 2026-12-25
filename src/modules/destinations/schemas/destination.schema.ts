@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document } from 'mongoose';
+import type { SeedTravelTips } from '../destination-city.types.js';
 
 export type DestinationDocument = Destination & Document;
 
@@ -83,6 +84,10 @@ export class Destination {
   /** Malls, outlets and local clothing places (information only, never part of the trip cost). */
   @Prop({ type: [Object], default: undefined })
   shops?: DestinationShop[];
+
+  /** Seasonal packing advice and local rules (information only). */
+  @Prop({ type: Object })
+  travelTips?: SeedTravelTips;
 }
 
 export const DestinationSchema = SchemaFactory.createForClass(Destination);

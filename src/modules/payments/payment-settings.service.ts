@@ -14,9 +14,11 @@ export type SettingSource = 'dashboard' | 'environment';
 export interface EffectivePaymentSettings {
   readonly guestCheckoutEnabled: boolean;
   readonly emailEnabled: boolean;
+  readonly appsFeeMnt: number;
   readonly sources: {
     readonly guestCheckoutEnabled: SettingSource;
     readonly emailEnabled: SettingSource;
+    readonly appsFeeMnt: SettingSource;
   };
   readonly updatedAt: Date | null;
 }
@@ -37,23 +39,25 @@ export class PaymentSettingsService {
     return {
       guestCheckoutEnabled: stored?.guestCheckoutEnabled ?? envGuest,
       emailEnabled: stored?.emailEnabled ?? envEmail,
+      appsFeeMnt: stored?.appsFeeMnt ?? this.configService.getOrThrow<number>('pricing.appsFeeMnt'),
       sources: {
         guestCheckoutEnabled: stored?.guestCheckoutEnabled === undefined ? 'environment' : 'dashboard',
         emailEnabled: stored?.emailEnabled === undefined ? 'environment' : 'dashboard',
+        appsFeeMnt: stored?.appsFeeMnt === undefined ? 'environment' : 'dashboard',
       },
       updatedAt: stored?.updatedAt ?? null,
     };
   }
 
   async update(dto: UpdatePaymentSettingsDto): Promise<EffectivePaymentSettings> {
-    const set: Record<string, boolean> = {};
+    const set: Record<string, boolean | number> = {};
     const unset: Record<string, ''> = {};
-    for (const key of ['guestCheckoutEnabled', 'emailEnabled'] as const) {
+    for (const key of ['guestCheckoutEnabled', 'emailEnabled', 'appsFeeMnt'] as const) {
       const value = dto[key];
-      if (typeof value === 'boolean') {
-        set[key] = value;
-      } else if (value === null) {
+      if (value === null) {
         unset[key] = '';
+      } else if (value !== undefined) {
+        set[key] = value;
       }
     }
     if (Object.keys(set).length > 0 || Object.keys(unset).length > 0) {

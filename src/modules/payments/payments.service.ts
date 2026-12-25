@@ -26,12 +26,15 @@ import {
   SuggestedTrip,
   SuggestedTripDocument,
 } from '../destinations/schemas/suggested-trip.schema.js';
+import { DestinationsService } from '../destinations/destinations.service.js';
+import type { CityExtras } from '../destinations/destination-city.types.js';
 import { CreateQPayInvoiceDto } from './dto/create-qpay-invoice.dto.js';
 import { ItineraryEmailService } from './itinerary-email.service.js';
 import { PaymentSettingsService } from './payment-settings.service.js';
 import { QPayClient, type QPayBankUrl } from './qpay/qpay.client.js';
 import { PricingService, type PriceQuote } from '../pricing/pricing.service.js';
 import { sanitizePlanSnapshot } from './plan-snapshot.js';
+import { APPS_KEY_PREFIX, appsKey, appsTitle, isAppsOnlyPurchase, type AppCountry } from './apps-access.js';
 import { allSectionKeys, sectionKeys } from './section-fingerprint.js';
 import { PAID_SECTIONS, SECTION_LABELS, normalizeSections, scaleToSections, sectionsPercent as sectionsShare, splitAmount, type PaidSection } from './section-pricing.js';
 import { isDuplicateKeyError } from '../../common/utils/is-duplicate-key-error.js';
@@ -168,6 +171,7 @@ export class PaymentsService {
     private readonly pricing: PricingService,
     private readonly settings: PaymentSettingsService,
     private readonly configService: ConfigService,
+    private readonly destinations: DestinationsService,
   ) {}
 
   /**
@@ -230,6 +234,13 @@ export class PaymentsService {
       ? await this.findPayableItinerary(dto.itineraryId, user)
       : null;
     const sections = normalizeSections(dto.sections);
+    // Clubs and shops are sent only to the account that paid for them (see cityExtras), so a guest could never read them.
+    if (!user && sections.some((section) => section === 'clubs' || section === 'shopping')) {
+      throw new UnauthorizedException('Club, shopping мэдээллийг авахын тулд нэвтэрсэн байх шаардлагатай.');
+    }
+    if (!user && dto.appsCountry) {
+      throw new UnauthorizedException('Аяллын аппын заавар авахын тулд нэвтэрсэн байх шаардлагатай.');
+    }
     const cleanSnapshot = sanitizePlanSnapshot(dto.planSnapshot);
     // What each part is paid for is fixed by the choices made for it, taken from the plan before parts are stripped.
     const keys = sectionKeys(cleanSnapshot, sections);
@@ -253,12 +264,25 @@ export class PaymentsService {
     }
 
     const quote = scaleQuote(await this.pricing.quote(dto.planId), sections);
-    const reusable = await this.reuseOrExpirePending(dedupeKey, quote, sections);
+    // The country's app guides bought along with the plan: at their own price, and never a second time.
+    const apps =
+      user && dto.appsCountry && !(await this.appCountriesFor(user)).includes(dto.appsCountry) ? dto.appsCountry : null;
+    const appsFee = apps ? (await this.appsPrice()).amount : 0;
+    const appsKeys = apps ? [appsKey(apps)] : [];
+    const amount = quote.finalPrice + appsFee;
+    // An invoice is also stale once the plan or its price changed (the admin edited pricing since).
+    const reusable = await this.reuseOrExpirePending(
+      dedupeKey,
+      (pending) =>
+        pending.amount === amount &&
+        (pending.sectionKeys ?? []).filter((key) => key.startsWith(APPS_KEY_PREFIX)).join() === appsKeys.join() &&
+        String(pending.planId ?? '') === quote.planId &&
+        (pending.sections ?? []).join(',') === sections.join(','),
+    );
     if (reusable) {
       return this.toInvoiceResult(reusable);
     }
 
-    const amount = quote.finalPrice;
     const title = dto.title?.trim() || DEFAULT_TITLE;
     const { transactionNumber, invoiceNumber } = await this.nextReferences();
     const invoice = await this.qpay.createInvoice({
@@ -278,8 +302,8 @@ export class PaymentsService {
         planName: quote.planName,
         planDurationDays: quote.durationDays,
         sections,
-        sectionKeys: keys,
-        baseAmount: quote.basePrice,
+        sectionKeys: [...keys, ...appsKeys],
+        baseAmount: quote.basePrice + appsFee,
         discountAmount: quote.discountAmount,
         discountId: quote.discountId
           ? new Types.ObjectId(quote.discountId)
@@ -294,12 +318,15 @@ export class PaymentsService {
         qpayQrImage: invoice.qrImage,
         qpayShortUrl: invoice.shortUrl,
         qpayUrls: [...invoice.urls],
-        items: splitAmount(amount, sections).map(({ section, amount: part }) => ({
-          name: `${title} — ${SECTION_LABELS[section]}`,
-          quantity: 1,
-          unitPrice: part,
-          totalPrice: part,
-        })),
+        items: [
+          ...splitAmount(quote.finalPrice, sections).map(({ section, amount: part }) => ({
+            name: `${title} — ${SECTION_LABELS[section]}`,
+            quantity: 1,
+            unitPrice: part,
+            totalPrice: part,
+          })),
+          ...(apps ? [{ name: appsTitle(apps), quantity: 1, unitPrice: appsFee, totalPrice: appsFee }] : []),
+        ],
         customerEmail: email,
         planSnapshot: planSnapshot
           ? { ...planSnapshot, invoiceNumber, transactionNumber }
@@ -321,6 +348,83 @@ export class PaymentsService {
       throw new ConflictException(
         'Нэхэмжлэх үүсгэх үед давхцал гарлаа. Дахин оролдоно уу.',
       );
+    }
+  }
+
+  /** The countries whose travel-app guides this user has paid for. */
+  async appCountriesFor(user: AuthenticatedUser): Promise<string[]> {
+    const paid = await this.paymentModel
+      .find({
+        userId: new Types.ObjectId(user.sub),
+        status: PaymentStatus.COMPLETED,
+        sectionKeys: { $regex: `^${APPS_KEY_PREFIX}` },
+      })
+      .select('sectionKeys')
+      .lean()
+      .exec();
+    const keys = paid.flatMap((doc) => doc.sectionKeys ?? []).filter((key) => key.startsWith(APPS_KEY_PREFIX));
+    return [...new Set(keys.map((key) => key.slice(APPS_KEY_PREFIX.length)))];
+  }
+
+  /** What one country's travel-app guides cost (the dashboard's value, else APPS_FEE_MNT): the site learns it here. */
+  async appsPrice(): Promise<{ amount: number; currency: 'MNT' }> {
+    return { amount: (await this.settings.getEffective()).appsFeeMnt, currency: 'MNT' };
+  }
+
+  /**
+   * The invoice for one country's travel-app guides. Only a signed-in user can buy them, so that what was paid
+   * for stays with the account. A country already paid for is not charged again.
+   */
+  async createAppsInvoice(country: AppCountry, user: AuthenticatedUser): Promise<QPayInvoiceResult> {
+    if ((await this.appCountriesFor(user)).includes(country)) {
+      throw new ConflictException('Энэ улсын заавар аль хэдийн нээгдсэн байна.');
+    }
+    const { amount } = await this.appsPrice();
+    const dedupeKey = `u:${user.sub}|${appsKey(country)}`;
+    const reusable = await this.reuseOrExpirePending(dedupeKey, (pending) => pending.amount === amount);
+    if (reusable) {
+      return this.toInvoiceResult(reusable);
+    }
+
+    const title = appsTitle(country);
+    const { transactionNumber, invoiceNumber } = await this.nextReferences();
+    const invoice = await this.qpay.createInvoice({
+      invoiceNumber,
+      amount,
+      description: `${title} (${amount.toLocaleString('en-US')}₮)`,
+    });
+
+    try {
+      const transaction = await this.paymentModel.create({
+        transactionNumber,
+        invoiceNumber,
+        userId: new Types.ObjectId(user.sub),
+        amount,
+        baseAmount: amount,
+        discountAmount: 0,
+        sectionKeys: [appsKey(country)],
+        currency: 'MNT',
+        method: PaymentMethod.QPAY,
+        status: PaymentStatus.PENDING,
+        dedupeKey,
+        qpayInvoiceId: invoice.invoiceId,
+        qpayQrText: invoice.qrText,
+        qpayQrImage: invoice.qrImage,
+        qpayShortUrl: invoice.shortUrl,
+        qpayUrls: [...invoice.urls],
+        items: [{ name: title, quantity: 1, unitPrice: amount, totalPrice: amount }],
+        customerEmail: user.email.toLowerCase(),
+      });
+      return this.toInvoiceResult(transaction);
+    } catch (err) {
+      // A concurrent request created the pending invoice first.
+      const winner = isDuplicateKeyError(err)
+        ? await this.paymentModel.findOne({ dedupeKey, status: PaymentStatus.PENDING })
+        : null;
+      if (!winner) {
+        throw err;
+      }
+      return this.toInvoiceResult(winner);
     }
   }
 
@@ -371,6 +475,49 @@ export class PaymentsService {
       discountAmount: scaled.discountAmount,
       discountName: quote.discountName,
     };
+  }
+
+  /**
+   * The club and shop information of a city that this caller may read: what they paid for in any plan for that city,
+   * everything on a free ready plan of that city, and everything for an admin. Anyone else gets an empty object.
+   */
+  async cityExtras(cityKey: string, user: AuthenticatedUser | undefined, tripSlug?: string): Promise<CityExtras> {
+    const { name, clubs, shops } = await this.destinations.findExtras(cityKey);
+    const open =
+      user?.role === UserRole.ADMIN || (!!tripSlug && (await this.isFreeTripOfCity(tripSlug, cityKey, name)));
+    const paid = open || !user ? new Set<string>() : await this.paidExtrasFor(cityKey, user);
+    return {
+      ...(clubs && (open || paid.has('clubs')) ? { clubs } : {}),
+      ...(shops && (open || paid.has('shopping')) ? { shops } : {}),
+    };
+  }
+
+  private async paidExtrasFor(cityKey: string, user: AuthenticatedUser): Promise<Set<string>> {
+    await this.claimGuestPayments(user);
+    // A free plan's snapshot names whatever city the client sent, so it proves nothing here (see isFreeTripOfCity).
+    const payments = await this.paymentModel
+      .find({
+        userId: new Types.ObjectId(user.sub),
+        status: PaymentStatus.COMPLETED,
+        method: { $ne: PaymentMethod.FREE },
+        'planSnapshot.destinationKey': cityKey,
+        sections: { $in: ['clubs', 'shopping'] },
+      })
+      .select('sections')
+      .lean()
+      .exec();
+    return new Set(payments.flatMap((doc) => doc.sections ?? []));
+  }
+
+  /** A free ready plan opens its own city only: its slug is `trip-<key>`, or its destination names the city. */
+  private async isFreeTripOfCity(slug: string, cityKey: string, cityName: string): Promise<boolean> {
+    const trip = await this.tripModel
+      .findOne({ slug: slug.trim(), isActive: true, isFree: true })
+      .select('slug destination')
+      .lean()
+      .exec();
+    if (!trip) return false;
+    return trip.slug === `trip-${cityKey}` || trip.destination.toLowerCase().includes(cityName.toLowerCase());
   }
 
   private async isFreeTrip(slug: string): Promise<boolean> {
@@ -757,6 +904,8 @@ export class PaymentsService {
       .find({
         userId: new Types.ObjectId(user.sub),
         status: PaymentStatus.COMPLETED,
+        // Guides bought on their own are not a plan; bought with one, the payment is that plan's.
+        $nor: [{ sectionKeys: { $regex: `^${APPS_KEY_PREFIX}` }, 'sections.0': { $exists: false } }],
       })
       .sort({ createdAt: -1 })
       .limit(HISTORY_LIMIT)
@@ -942,6 +1091,7 @@ export class PaymentsService {
     await this.unlockItinerary(transaction);
 
     if (
+      !isAppsOnlyPurchase(transaction.sectionKeys) &&
       (await this.settings.getEffective()).emailEnabled &&
       transaction.customerEmail
     ) {
@@ -974,8 +1124,7 @@ export class PaymentsService {
    */
   private async reuseOrExpirePending(
     dedupeKey: string,
-    quote: PriceQuote,
-    sections: readonly PaidSection[],
+    isCurrent: (pending: PaymentTransactionDocument) => boolean,
   ): Promise<PaymentTransactionDocument | null> {
     const pending = await this.paymentModel.findOne({
       dedupeKey,
@@ -984,13 +1133,8 @@ export class PaymentsService {
     if (!pending) {
       return null;
     }
-    // An invoice is also stale once the plan or its price changed (the admin edited pricing since).
-    const sameQuote =
-      pending.amount === quote.finalPrice &&
-      String(pending.planId ?? '') === quote.planId &&
-      (pending.sections ?? []).join(',') === sections.join(',');
     const age = Date.now() - (pending.createdAt?.getTime() ?? 0);
-    if (age < INVOICE_REUSE_WINDOW_MS && sameQuote) {
+    if (age < INVOICE_REUSE_WINDOW_MS && isCurrent(pending)) {
       return pending;
     }
     const result = await this.verifyTransaction(pending, false);
