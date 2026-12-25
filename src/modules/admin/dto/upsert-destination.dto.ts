@@ -275,6 +275,30 @@ export class UpsertClubDto {
   @ApiProperty({ required: false }) @IsOptional() @IsString() @Matches(HTTP_URL, { message: `sourceUrl ${URL_MESSAGE}` }) @MaxLength(800) sourceUrl?: string;
 }
 
+export class UpsertTravelSeasonDto {
+  @ApiProperty({ example: 'Өвөл' }) @IsString() @IsNotEmpty() @MaxLength(40) name: string;
+  @ApiProperty({ example: [12, 1, 2] }) @IsArray() @ArrayMinSize(1) @ArrayMaxSize(12) @IsInt({ each: true }) @Min(1, { each: true }) @Max(12, { each: true }) months: number[];
+  @ApiProperty() @IsNumber() @Min(-60) @Max(60) high: number;
+  @ApiProperty() @IsNumber() @Min(-60) @Max(60) low: number;
+  @ApiProperty({ required: false }) @IsOptional() @IsNumber() @Min(0) @Max(31) wetDays?: number;
+  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(120) summary: string;
+  @ApiProperty() @IsArray() @ArrayMaxSize(12) @IsString({ each: true }) @MaxLength(200, { each: true }) wear: string[];
+  @ApiProperty() @IsArray() @ArrayMaxSize(12) @IsString({ each: true }) @MaxLength(200, { each: true }) pack: string[];
+  @ApiProperty() @IsArray() @ArrayMaxSize(12) @IsString({ each: true }) @MaxLength(200, { each: true }) cautions: string[];
+}
+
+export class UpsertTravelSourceDto {
+  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(120) label: string;
+  @ApiProperty() @IsString() @Matches(HTTP_URL, { message: `url ${URL_MESSAGE}` }) @MaxLength(800) url: string;
+}
+
+export class UpsertTravelTipsDto {
+  @ApiProperty({ type: [UpsertTravelSeasonDto] }) @IsArray() @ArrayMinSize(1) @ArrayMaxSize(6) @ValidateNested({ each: true }) @Type(() => UpsertTravelSeasonDto) seasons: UpsertTravelSeasonDto[];
+  @ApiProperty() @IsArray() @ArrayMaxSize(15) @IsString({ each: true }) @MaxLength(200, { each: true }) rules: string[];
+  @ApiProperty({ type: [UpsertTravelSourceDto] }) @IsArray() @ArrayMaxSize(6) @ValidateNested({ each: true }) @Type(() => UpsertTravelSourceDto) sources: UpsertTravelSourceDto[];
+  @ApiProperty({ example: '2026-12-25' }) @IsString() @Matches(/^\d{4}-\d{2}-\d{2}$/) checkedAt: string;
+}
+
 export class UpsertShopImageDto {
   @ApiProperty() @IsString() @Matches(HTTP_URL, { message: `url ${URL_MESSAGE}` }) @MaxLength(800) url: string;
   @ApiProperty() @IsString() @Matches(HTTP_URL, { message: `page ${URL_MESSAGE}` }) @MaxLength(800) page: string;
@@ -363,6 +387,12 @@ export class UpsertDestinationDto {
   @ValidateNested({ each: true })
   @Type(() => UpsertShopDto)
   shops?: UpsertShopDto[];
+
+  @ApiProperty({ type: UpsertTravelTipsDto, required: false, description: 'Улирлын бэлтгэл, орон нутгийн дүрэм (мэдээллийн зорилготой)' })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => UpsertTravelTipsDto)
+  travelTips?: UpsertTravelTipsDto;
 
   @ApiProperty({ required: false, description: 'Онцлох чиглэл эсэх. Өгөхгүй бол шинэ хотыг онцлох болгоно.' })
   @IsOptional()

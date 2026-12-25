@@ -6,7 +6,7 @@ import { Attraction, AttractionDocument } from './schemas/attraction.schema.js';
 import { Hotel, HotelDocument } from './schemas/hotel.schema.js';
 import { Transport, TransportDocument, TransportType } from './schemas/transport.schema.js';
 import { SuggestedTrip, SuggestedTripDocument } from './schemas/suggested-trip.schema.js';
-import type { SeedDestinationCity } from './destination-city.types.js';
+import type { CityExtras, CitySeasons, PublicDestinationCity, SeedDestinationCity, SeedShop } from './destination-city.types.js';
 
 type LeanAttraction = Attraction & { _id: Types.ObjectId };
 type LeanHotel = Hotel & { _id: Types.ObjectId };
@@ -22,10 +22,18 @@ function withoutPriceSource<T extends PriceSource>({ sourceUrl: _url, priceCheck
   return rest;
 }
 
-function publicCity(city: SeedDestinationCity): SeedDestinationCity {
+function countShops(shops: readonly SeedShop[]): Record<SeedShop['kind'], number> {
+  const counts = { mall: 0, outlet: 0, local: 0 };
+  for (const shop of shops) counts[shop.kind] += 1;
+  return counts;
+}
+
+/** Clubs and shops are paid for, so the public city only says how many there are. */
+function publicCity({ clubs, shops, ...city }: SeedDestinationCity): PublicDestinationCity {
   return {
     ...city,
-    ...(city.clubs === undefined ? {} : { clubs: city.clubs.map(({ sourceUrl: _url, ...club }) => club) }),
+    ...(clubs?.length ? { clubCount: clubs.length } : {}),
+    ...(shops?.length ? { shopCounts: countShops(shops) } : {}),
     attractions: city.attractions.map(withoutPriceSource),
     hotels: city.hotels.map(withoutPriceSource),
     transports: city.transports.map(withoutPriceSource),
@@ -71,11 +79,21 @@ export class DestinationsService {
     if (query?.countryKey) filter.countryKey = query.countryKey;
     if (query?.popular !== undefined) filter.popular = query.popular;
 
-    // A list row is only what a city chooser needs; clubs and shops (most of each document) come with `/:key`.
-    return this.destinationModel.find(filter).select('-clubs -shops').lean<Destination[]>().exec();
+    // A list row is only what a city chooser needs; clubs, shops and travel tips (most of each document) come with `/:key`.
+    return this.destinationModel.find(filter).select('-clubs -shops -travelTips').lean<Destination[]>().exec();
   }
 
-  async findByKey(key: string): Promise<SeedDestinationCity> {
+  /** Every city that has season advice, in one read, for comparing where to go in a season. */
+  async findSeasons(): Promise<CitySeasons[]> {
+    return this.destinationModel
+      .find({ travelTips: { $exists: true } })
+      .select('-_id key name country countryKey flag travelTips')
+      .sort({ createdAt: 1 })
+      .lean<CitySeasons[]>()
+      .exec();
+  }
+
+  async findByKey(key: string): Promise<PublicDestinationCity> {
     // All four reads are keyed by the city, so they go to the database together instead of one round trip after another.
     const [destination, attractions, hotels, transports] = await Promise.all([
       this.destinationModel.findOne({ key }).lean().exec(),
@@ -96,6 +114,7 @@ export class DestinationsService {
         ...(destination.dailyFoodCostPlentiful === undefined ? {} : { dailyFoodCostPlentiful: destination.dailyFoodCostPlentiful }),
         ...(destination.clubs === undefined ? {} : { clubs: destination.clubs }),
         ...(destination.shops === undefined ? {} : { shops: destination.shops }),
+        ...(destination.travelTips === undefined ? {} : { travelTips: destination.travelTips }),
         attractions: (attractions as LeanAttraction[]).map((a) => ({ ...a, id: a._id.toString() })),
         hotels: (hotels as LeanHotel[]).map((h) => ({ ...h, id: h._id.toString() })),
         transports: (transports as LeanTransport[]).map((t) => ({ ...t, id: t._id.toString() })),
@@ -103,6 +122,20 @@ export class DestinationsService {
     }
 
     throw new NotFoundException(`'${key}' аяллын чиглэл олдсонгүй.`);
+  }
+
+  /** A city's paid information, for a caller that has already been checked (see PaymentsService.cityExtras). */
+  async findExtras(key: string): Promise<CityExtras & { name: string }> {
+    const destination = await this.destinationModel.findOne({ key }).select('name clubs shops').lean().exec();
+    if (!destination) {
+      throw new NotFoundException(`'${key}' аяллын чиглэл олдсонгүй.`);
+    }
+    const { name, clubs, shops } = destination;
+    return {
+      name,
+      ...(clubs?.length ? { clubs: clubs.map(({ sourceUrl: _url, ...club }) => club) } : {}),
+      ...(shops?.length ? { shops } : {}),
+    };
   }
 
   async getSuggestedTrips(): Promise<SuggestedTripItem[]> {
@@ -149,6 +182,7 @@ export class DestinationsService {
             ...(city.dailyFoodCostPlentiful === undefined ? {} : { dailyFoodCostPlentiful: city.dailyFoodCostPlentiful }),
             ...(city.clubs === undefined ? {} : { clubs: city.clubs }),
             ...(city.shops === undefined ? {} : { shops: city.shops }),
+            ...(city.travelTips === undefined ? {} : { travelTips: city.travelTips }),
             imageUrl: firstAttraction?.imageUrl,
             ...(options.popular === undefined ? {} : { popular: options.popular }),
           },

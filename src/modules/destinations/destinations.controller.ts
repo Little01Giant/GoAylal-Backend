@@ -2,7 +2,7 @@ import { Controller, Get, Header, Param, Query } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiQuery } from '@nestjs/swagger';
 import { DestinationsService, type SuggestedTripItem } from './destinations.service.js';
 import type { Destination } from './schemas/destination.schema.js';
-import type { SeedDestinationCity } from './destination-city.types.js';
+import type { CitySeasons, PublicDestinationCity, SeedDestinationCity } from './destination-city.types.js';
 
 /**
  * City data changes only when an admin edits it, so browsers keep it for a minute and a CDN for five.
@@ -37,13 +37,20 @@ export class DestinationsController {
     return this.destinationsService.getSuggestedTrips();
   }
 
+  @Get('seasons')
+  @Header('Cache-Control', CITY_DATA_CACHE)
+  @ApiOperation({ summary: 'Бүх хотын улирлын цаг агаар, бэлтгэлийн мэдээлэл' })
+  async getSeasons(): Promise<CitySeasons[]> {
+    return this.destinationsService.findSeasons();
+  }
+
   @Get(':key')
   @Header('Cache-Control', CITY_DATA_CACHE)
   @ApiOperation({ summary: 'Нэг хотын бүрэн өгөгдөл (үзвэр, буудал, тээвэр) авах' })
   @ApiParam({ name: 'key', description: 'Хотын түлхүүр код (жишээ: beijing)' })
   @ApiResponse({ status: 200, description: 'Хотын дэлгэрэнгүй өгөгдөл амжилттай буцлаа.' })
   @ApiResponse({ status: 404, description: 'Аяллын чиглэл олдсонгүй.' })
-  async getDestinationByKey(@Param('key') key: string): Promise<SeedDestinationCity> {
+  async getDestinationByKey(@Param('key') key: string): Promise<PublicDestinationCity> {
     return this.destinationsService.findByKey(key);
   }
 }

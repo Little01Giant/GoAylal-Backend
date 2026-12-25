@@ -1,4 +1,4 @@
-import { Controller, Post, Get, Body, Param, Query, UseGuards, HttpCode } from '@nestjs/common';
+import { Controller, Post, Get, Body, Header, Param, Query, UseGuards, HttpCode } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBearerAuth } from '@nestjs/swagger';
 import {
   PaymentsService,
@@ -7,7 +7,9 @@ import {
   type PaymentHistoryItemDto,
   type SectionQuoteResult,
 } from './payments.service.js';
+import type { CityExtras } from '../destinations/destination-city.types.js';
 import { CreateQPayInvoiceDto } from './dto/create-qpay-invoice.dto.js';
+import { CreateAppsInvoiceDto } from './dto/create-apps-invoice.dto.js';
 import { QPayCallbackDto, VerifyPaymentDto } from './dto/verify-payment.dto.js';
 import type { PaymentTransaction } from './schemas/payment-transaction.schema.js';
 import type { Types } from 'mongoose';
@@ -38,6 +40,50 @@ export class PaymentsController {
     @CurrentUser() user: AuthenticatedUser | undefined,
   ): Promise<QPayInvoiceResult> {
     return this.paymentsService.createQPayInvoice(dto, user);
+  }
+
+  @Post('apps/create-invoice')
+  @UseGuards(JwtAuthGuard, RateLimitGuard)
+  @RateLimit(10)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Нэг улсын аяллын аппын зааврыг нээх QPay нэхэмжлэх (үнийг сервер тогтооно)' })
+  async createAppsInvoice(
+    @Body() dto: CreateAppsInvoiceDto,
+    @CurrentUser() user: AuthenticatedUser | undefined,
+  ): Promise<QPayInvoiceResult> {
+    return this.paymentsService.createAppsInvoice(dto.country, requireUser(user));
+  }
+
+  @Get('apps/price')
+  // Public and not counted per address: the site's own server asks it for every visitor.
+  @Header('Cache-Control', 'public, max-age=60')
+  @ApiOperation({ summary: 'Нэг улсын аяллын аппын заавар нээх үнэ' })
+  async appsPrice(): Promise<{ amount: number; currency: 'MNT' }> {
+    return this.paymentsService.appsPrice();
+  }
+
+  @Get('apps/access')
+  @UseGuards(JwtAuthGuard, RateLimitGuard)
+  // The site's own server asks this for its visitors, so an address limit would be shared by all of them.
+  @RateLimit(120, 60_000, { perUser: true })
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Хэрэглэгчийн төлбөр төлж нээсэн аппын зааврын улсууд' })
+  async appsAccess(@CurrentUser() user: AuthenticatedUser | undefined): Promise<{ countries: string[] }> {
+    return { countries: await this.paymentsService.appCountriesFor(requireUser(user)) };
+  }
+
+  @Get('city-extras/:cityKey')
+  @UseGuards(OptionalJwtAuthGuard, RateLimitGuard)
+  @RateLimit(120)
+  @Header('Cache-Control', 'private, no-store')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Хотын club, shopping мэдээлэл: зөвхөн төлбөр төлсөн хүн, үнэгүй бэлэн аялал, админ авна' })
+  async cityExtras(
+    @Param('cityKey') cityKey: string,
+    @CurrentUser() user: AuthenticatedUser | undefined,
+    @Query('trip') trip?: string,
+  ): Promise<CityExtras> {
+    return this.paymentsService.cityExtras(cityKey, user, typeof trip === 'string' ? trip : undefined);
   }
 
   @Get('section-prices')

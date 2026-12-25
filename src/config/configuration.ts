@@ -2,6 +2,7 @@ import { isTruthy, REELS_ENV_KEYS } from './env.validation.js';
 
 const DEFAULT_MONGO_URI = 'mongodb://127.0.0.1:27017/goaylal';
 const DEFAULT_UNLOCK_FEE_MNT = 20000;
+const DEFAULT_APPS_FEE_MNT = 2500;
 
 function list(value: string | undefined): string[] {
   return (value ?? '')
@@ -51,6 +52,8 @@ export default () => {
     },
     pricing: {
       unlockFeeMnt: parseInt(process.env.UNLOCK_FEE_MNT ?? String(DEFAULT_UNLOCK_FEE_MNT), 10),
+      /** One country's travel-app guides. */
+      appsFeeMnt: parseInt(process.env.APPS_FEE_MNT ?? String(DEFAULT_APPS_FEE_MNT), 10),
     },
     admin: {
       emails: list(process.env.ADMIN_EMAILS ?? 'munkhuu.munkhsaihan01@gmail.com'),

@@ -1,7 +1,8 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsOptional } from 'class-validator';
+import { IsBoolean, IsInt, IsOptional, Max, Min } from 'class-validator';
+import { MAX_PLAN_PRICE_MNT, MIN_PAYABLE_MNT } from '../../pricing/pricing.constants.js';
 
-/** A boolean sets the dashboard override; `null` removes it so the environment value applies again. */
+/** A value sets the dashboard override; `null` removes it so the environment value applies again. */
 export class UpdatePaymentSettingsDto {
   @ApiPropertyOptional({ nullable: true, description: 'Нэвтрээгүй хэрэглэгч төлбөр хийж болох эсэх' })
   @IsOptional()
@@ -12,4 +13,11 @@ export class UpdatePaymentSettingsDto {
   @IsOptional()
   @IsBoolean()
   emailEnabled?: boolean | null;
+
+  @ApiPropertyOptional({ nullable: true, description: 'Нэг улсын аяллын аппын зааврын үнэ, ₮' })
+  @IsOptional()
+  @IsInt()
+  @Min(MIN_PAYABLE_MNT)
+  @Max(MAX_PLAN_PRICE_MNT)
+  appsFeeMnt?: number | null;
 }

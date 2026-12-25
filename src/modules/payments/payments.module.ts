@@ -12,6 +12,7 @@ import { PaymentsController } from './payments.controller.js';
 import { ItineraryEmailService } from './itinerary-email.service.js';
 import { QPayClient } from './qpay/qpay.client.js';
 import { AuthModule } from '../auth/auth.module.js';
+import { DestinationsModule } from '../destinations/destinations.module.js';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { AuthModule } from '../auth/auth.module.js';
     ]),
     AuthModule,
     PricingModule,
+    DestinationsModule,
   ],
   controllers: [PaymentsController],
   providers: [PaymentsService, PaymentSettingsService, ItineraryEmailService, QPayClient],
