@@ -141,6 +141,47 @@ function sanitizeTrip(raw: unknown): Record<string, unknown> | undefined {
 }
 
 /**
+ * A several-city plan as one comparable line: every choice and every price, without the names. Two plans give the
+ * same line only when nothing about the trip has changed, on the traveller's side or in the catalog.
+ */
+export function tripFingerprint(
+  snapshot: Record<string, unknown> | undefined,
+): string | undefined {
+  const trip = snapshot?.trip;
+  if (!isRecord(trip)) return undefined;
+  const list = (value: unknown): Record<string, unknown>[] =>
+    Array.isArray(value) ? value.filter(isRecord) : [];
+  return JSON.stringify([
+    trip.travelers,
+    trip.unfinished,
+    trip.grandTotal,
+    list(trip.stops).map((s) => [
+      s.key,
+      s.nights,
+      s.hotelLevel,
+      s.hotel,
+      s.food,
+      s.attractions,
+    ]),
+    // A city gone back to lists its attractions again, and the order they were ticked in does not matter.
+    [
+      ...new Set(
+        list(trip.sights).map((s) => `${String(s.city)}:${String(s.id)}`),
+      ),
+    ].sort(),
+    list(trip.legs).map((leg) =>
+      list(leg.segments).map((s) => [
+        s.from,
+        s.to,
+        s.mode,
+        s.price,
+        s.roundTrip,
+      ]),
+    ),
+  ]);
+}
+
+/**
  * Reduces the client-supplied plan snapshot to the known display fields with bounded types.
  * The result is informational only: the charged amount never depends on it.
  */

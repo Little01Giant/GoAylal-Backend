@@ -130,31 +130,50 @@ export class PaymentsController {
     );
   }
 
-  @Get('multi-city/access')
-  @UseGuards(OptionalJwtAuthGuard, RateLimitGuard)
+  @Post('multi-city/paid-plan')
+  @HttpCode(200)
+  @UseGuards(JwtAuthGuard, RateLimitGuard)
   @RateLimit(120)
   @Header('Cache-Control', 'private, no-store')
   @ApiBearerAuth()
   @ApiOperation({
-    summary: 'Олон хотын тооцооны үнэ, энэ хэрэглэгч төлсөн эсэх',
+    summary:
+      'Яг ийм аяллыг (сонголт, үнэ нь өөрчлөгдөөгүй) энэ хэрэглэгч төлсөн бол тэр төлөвлөгөөний дугаар',
   })
-  async multiCityAccess(
+  async paidMultiCityPlan(
     @CurrentUser() user: AuthenticatedUser | undefined,
+    @Body() dto: CreateMultiCityInvoiceDto,
+  ): Promise<{ paymentId: string | null }> {
+    return {
+      paymentId: await this.paymentsService.paidMultiCityPlan(
+        dto.cities,
+        requireUser(user),
+        dto.sights,
+        dto.plan,
+      ),
+    };
+  }
+
+  @Get('multi-city/access')
+  @UseGuards(RateLimitGuard)
+  @RateLimit(120)
+  @ApiOperation({
+    summary: 'Олон хотын тооцооны үнэ',
+  })
+  multiCityAccess(
     @Query('cities') cities?: string,
     @Query('sights') sights?: string,
-  ): Promise<{
-    paid: boolean;
+  ): {
     amount: number;
     prices: number[];
     currency: 'MNT';
-  }> {
+  } {
     const keys =
       typeof cities === 'string'
         ? cities.split(',').filter(Boolean).slice(0, 12)
         : [];
     return this.paymentsService.multiCityAccess(
       keys,
-      user,
       typeof sights === 'string'
         ? sights.split(',').filter(Boolean).slice(0, 12)
         : [],

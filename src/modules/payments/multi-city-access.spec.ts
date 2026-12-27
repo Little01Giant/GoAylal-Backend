@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  coversCities,
   multiCityKey,
   multiCityPrice,
   multiCityPrices,
@@ -22,19 +21,12 @@ describe('multi-city price', () => {
     expect(multiCityPrice(trip, ['tokyo'])).toBe(15_000);
   });
 
-  it('does not cover attractions added to a city paid for without them', () => {
-    const key = multiCityKey(['seoul', 'beijing'], ['seoul']);
-    expect(key).toBe('multicity:beijing+seoul*');
-    expect(coversCities(key, ['seoul', 'beijing'], ['seoul'])).toBe(true);
-    expect(coversCities(key, ['beijing'], ['beijing'])).toBe(false);
-    expect(coversCities(key, ['beijing'])).toBe(true);
-  });
-
-  it('counts a city once and covers any part of what was paid', () => {
-    const key = multiCityKey(['seoul', 'beijing', 'seoul']);
-    expect(key).toBe('multicity:beijing+seoul');
-    expect(coversCities(key, ['beijing'])).toBe(true);
-    expect(coversCities(key, ['beijing', 'tokyo'])).toBe(false);
-    expect(coversCities('apps:japan', ['japan'])).toBe(false);
+  it('marks the cities paid for with their attractions, each city once', () => {
+    expect(multiCityKey(['seoul', 'beijing'], ['seoul'])).toBe(
+      'multicity:beijing+seoul*',
+    );
+    expect(multiCityKey(['seoul', 'beijing', 'seoul'])).toBe(
+      'multicity:beijing+seoul',
+    );
   });
 });

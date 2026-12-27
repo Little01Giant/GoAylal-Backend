@@ -1,8 +1,8 @@
 /**
  * The price of a several-city calculation: 8,000₮ for the first city, 3,000₮ less for each one after it, never
  * under 2,000₮, and 2,000₮ more for each city whose attractions are added to the trip. A city gone back to is
- * counted once. Paying opens the prices of those cities for the account, whatever days, hotel or order are
- * chosen afterwards; attractions added later in a city that had none are not covered.
+ * counted once. Paying opens that one trip as it was priced: any other choice, or a price that has changed since, is
+ * paid for again.
  */
 export const MULTI_CITY_KEY_PREFIX = 'multicity:';
 export const MIN_PAID_CITIES = 2;
@@ -50,31 +50,4 @@ export function multiCityKey(
     sights.includes(city) ? `${city}${SIGHTS_MARK}` : city,
   );
   return `${MULTI_CITY_KEY_PREFIX}${marked.join('+')}`;
-}
-
-/**
- * Whether a paid key covers every one of these cities: taking a city out does not charge again. A city with
- * attractions needs to have been paid for with them.
- */
-export function coversCities(
-  key: string,
-  cities: readonly string[],
-  sights: readonly string[] = [],
-): boolean {
-  if (!key.startsWith(MULTI_CITY_KEY_PREFIX)) return false;
-  const paid = new Map(
-    key
-      .slice(MULTI_CITY_KEY_PREFIX.length)
-      .split('+')
-      .map((entry) => [
-        entry.replace(SIGHTS_MARK, ''),
-        entry.endsWith(SIGHTS_MARK),
-      ]),
-  );
-  return (
-    cities.length > 0 &&
-    cities.every(
-      (city) => paid.has(city) && (!sights.includes(city) || paid.get(city)),
-    )
-  );
 }

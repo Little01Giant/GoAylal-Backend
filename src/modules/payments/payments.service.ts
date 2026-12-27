@@ -33,7 +33,7 @@ import { ItineraryEmailService } from './itinerary-email.service.js';
 import { PaymentSettingsService } from './payment-settings.service.js';
 import { QPayClient, type QPayBankUrl } from './qpay/qpay.client.js';
 import { PricingService, type PriceQuote } from '../pricing/pricing.service.js';
-import { sanitizePlanSnapshot } from './plan-snapshot.js';
+import { sanitizePlanSnapshot, tripFingerprint } from './plan-snapshot.js';
 import {
   APPS_KEY_PREFIX,
   appsKey,
@@ -45,7 +45,6 @@ import { allSectionKeys, sectionKeys } from './section-fingerprint.js';
 import {
   MIN_PAID_CITIES,
   MULTI_CITY_KEY_PREFIX,
-  coversCities,
   distinctCities,
   multiCityKey,
   multiCityPrice,
@@ -494,28 +493,52 @@ export class PaymentsService {
     }
   }
 
-  /** What these cities' calculation costs, and whether this account has already paid for them. */
-  async multiCityAccess(
+  /** What these cities' calculation costs. */
+  multiCityAccess(
     cities: readonly string[],
-    user: AuthenticatedUser | undefined,
     sights: readonly string[] = [],
-  ): Promise<{
-    paid: boolean;
+  ): {
     amount: number;
     prices: number[];
     currency: 'MNT';
-  }> {
+  } {
     const listed = orderedCities(cities);
-    const wanted = distinctCities(cities);
     return {
-      paid: !!user && (await this.hasPaidCities(wanted, user, sights)),
       amount: multiCityPrice(listed, sights),
       prices: multiCityPrices(listed, sights),
       currency: 'MNT',
     };
   }
 
-  /** The invoice for a several-city calculation. Cities already paid for are not charged again. */
+  /**
+   * The payment by which this account already holds exactly this trip: the same cities, days, travellers, hotels,
+   * tickets and attractions, at the same prices. Null once anything differs, which makes it a new calculation.
+   */
+  async paidMultiCityPlan(
+    cities: readonly string[],
+    user: AuthenticatedUser,
+    sights: readonly string[] = [],
+    plan?: unknown,
+  ): Promise<string | null> {
+    const wanted = tripFingerprint(sanitizePlanSnapshot(plan));
+    if (!wanted) return null;
+    const paid = await this.paymentModel
+      .find({
+        userId: new Types.ObjectId(user.sub),
+        status: PaymentStatus.COMPLETED,
+        sectionKeys: multiCityKey(distinctCities(cities), sights),
+      })
+      .select('planSnapshot')
+      .sort({ createdAt: -1 })
+      .lean()
+      .exec();
+    const same = paid.find(
+      (doc) => tripFingerprint(doc.planSnapshot) === wanted,
+    );
+    return same ? String(same._id) : null;
+  }
+
+  /** The invoice for a several-city calculation. A trip already held at today's prices is not charged again. */
   async createMultiCityInvoice(
     cities: readonly string[],
     user: AuthenticatedUser,
@@ -528,7 +551,7 @@ export class PaymentsService {
         `Хамгийн багадаа ${MIN_PAID_CITIES} хот сонгоно уу.`,
       );
     }
-    if (await this.hasPaidCities(wanted, user, sights)) {
+    if (await this.paidMultiCityPlan(wanted, user, sights, plan)) {
       throw new ConflictException(
         'Энэ аяллын тооцоо аль хэдийн нээгдсэн байна.',
       );
@@ -598,25 +621,6 @@ export class PaymentsService {
       }
       return this.toInvoiceResult(winner);
     }
-  }
-
-  private async hasPaidCities(
-    cities: readonly string[],
-    user: AuthenticatedUser,
-    sights: readonly string[],
-  ): Promise<boolean> {
-    const paid = await this.paymentModel
-      .find({
-        userId: new Types.ObjectId(user.sub),
-        status: PaymentStatus.COMPLETED,
-        sectionKeys: { $regex: `^${MULTI_CITY_KEY_PREFIX}` },
-      })
-      .select('sectionKeys')
-      .lean()
-      .exec();
-    return paid.some((doc) =>
-      (doc.sectionKeys ?? []).some((key) => coversCities(key, cities, sights)),
-    );
   }
 
   /**
