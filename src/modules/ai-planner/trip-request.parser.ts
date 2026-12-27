@@ -17,6 +17,11 @@ const CITY_KEYWORDS: ReadonlyArray<readonly [string, readonly string[]]> = [
   ['dubai', ['дубай', 'dubai', 'эмират', 'uae']],
   ['khuvsgul', ['хөвсгөл', 'нуур', 'khuvsgul']],
   ['shenzhen', ['шэньжэнь', 'шэньжэн', 'шенжэнь', 'шенжен', 'shenzhen']],
+  ['ordos', ['ордос', 'ordos']],
+  ['beidaihe', ['бэйдайхэ', 'beidaihe']],
+  ['manzhouli', ['манжуур', 'manzhouli']],
+  ['hailar', ['хайлаар', 'hailar', 'хөлөнбуйр', 'hulunbuir']],
+  ['jining', ['жинин', 'улаанцав', 'jining', 'ulanqab']],
   ['beijing', ['бээжин', 'beijing', 'хятад', 'china']],
 ];
 

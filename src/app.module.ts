@@ -13,6 +13,7 @@ import { AdminModule } from './modules/admin/admin.module.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { ReelsModule } from './modules/reels/reels.module.js';
+import { MultiCityModule } from './modules/multi-city/multi-city.module.js';
 import { resolveMongoUri } from './config/database.helper.js';
 
 @Module({
@@ -44,6 +45,7 @@ import { resolveMongoUri } from './config/database.helper.js';
     AiPlannerModule,
     AdminModule,
     ReelsModule,
+    MultiCityModule,
   ],
   controllers: [AppController],
   providers: [AppService],
