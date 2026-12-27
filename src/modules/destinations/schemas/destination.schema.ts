@@ -16,6 +16,10 @@ export class DestinationClub {
   @Prop({ required: false }) sourceUrl?: string;
 }
 
+/** What a city is good for, used to suggest pairs in a multi-city trip. */
+export const CITY_TAGS = ['beach', 'island', 'mega', 'shopping', 'nightlife'] as const;
+export type CityTag = (typeof CITY_TAGS)[number];
+
 export const SHOP_KINDS = ['mall', 'outlet', 'local'] as const;
 export type ShopKind = (typeof SHOP_KINDS)[number];
 
@@ -84,6 +88,10 @@ export class Destination {
   /** Malls, outlets and local clothing places (information only, never part of the trip cost). */
   @Prop({ type: [Object], default: undefined })
   shops?: DestinationShop[];
+
+  /** Set by the multi-city network import. */
+  @Prop({ type: [String], enum: CITY_TAGS, default: undefined })
+  tags?: CityTag[];
 
   /** Seasonal packing advice and local rules (information only). */
   @Prop({ type: Object })
